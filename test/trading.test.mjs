@@ -320,8 +320,8 @@ test('选股偏好分别识别平稳走势、连续上涨、交替波动和放�
   assert.equal(vm.runInContext('BLUE_POOL.length', engine), 48);
 });
 
-test('抽局保留原始日线和主题边界，结算保存设置，续期不换股', () => {
-  const mode = { level: 'pro', style: 'trend', theme: 'grind2018', length: 30 };
+test('首阶段固定 30 日，保留原始日线并保存开局条件，续期不换股', () => {
+  const mode = { level: 'pro', style: 'trend', screen: 'trend', leverage: 3 };
   const bars = Array.from({ length: 220 }, (_, i) => {
     const date = new Date(Date.UTC(2017, 9, i + 1)).toISOString().slice(0, 10);
     const price = 10 + Math.sin(i / 6);
@@ -329,9 +329,12 @@ test('抽局保留原始日线和主题边界，结算保存设置，续期不�
   });
   const market = { map: Object.fromEntries(bars.map(b => [b[0], 3000])) };
   const original = JSON.stringify(bars);
-  const choices = engine.candidateRounds(bars, ['x', 'test'], market, mode, 30, '2018-01-01', '2018-01-31');
+  const choices = engine.candidateRounds(bars, ['x', 'test'], market, mode, '2018-01-01', '2018-01-31');
   assert.ok(choices.length > 1);
-  for (const { round } of choices) assert.ok(round.b[round.P][0].startsWith('2018-01'));
+  for (const {round} of choices) {
+    assert.equal(round.L, 30);
+    assert.ok(engine.matchesScreen('trend', round.b.slice(0, round.P)));
+  }
   const round = choices[0].round;
   engine.attachIndex(round, market.map);
   const g = createGame(round);
@@ -344,7 +347,8 @@ test('抽局保留原始日线和主题边界，结算保存设置，续期不�
   const rec = buildRecord(g);
   assert.equal(rec.mode.level, 'pro');
   assert.equal(rec.mode.style, 'trend');
-  assert.equal(rec.mode.theme, 'grind2018');
+  assert.equal(rec.mode.screen, 'trend');
+  assert.equal(rec.mode.leverage, 3);
   assert.equal(rec.ver, vm.runInContext('RELEASES[0][0]', engine));
   assert.equal(JSON.stringify(bars), original);
 });
@@ -354,11 +358,12 @@ test('旧复盘和无法识别的开局设置可安全读取', () => {
   const fallback = engine.validMode({ level: 'bad', style: 'toString', length: -1, theme: 'unknown' });
   assert.equal(fallback.level, 'rookie');
   assert.equal(fallback.style, 'any');
-  assert.equal(fallback.length, 0);
-  assert.equal(fallback.theme, 'rand');
+  assert.equal(fallback.leverage, 1);
+  assert.equal(fallback.screen, 'any');
+  assert.match(engine.describeMode({ level:'regular', style:'steady', theme:'grind2018' }), /阴跌年代/);
 });
 
-test('早期年代遇到多批尚未上市的股票时补抽，保留原主题和难度', async () => {
+test('多批无数据则换股，不能放宽条件或改变难度', async () => {
   const ctx = vm.createContext({ setTimeout, clearTimeout });
   vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], ctx);
   const symbols = new Set();
@@ -373,11 +378,168 @@ test('早期年代遇到多批尚未上市的股票时补抽，保留原主题�
       return [date, price, price, price + .1, price - .1, 1000];
     });
   };
-  const mode = { level: 'pro', style: 'leader', theme: 'crash2015', length: 60 };
+  const mode = { level: 'pro', style: 'leader', screen:'macd', leverage:1 };
   const round = await ctx.buildRound(mode);
   assert.equal(symbols.size, 15);
   assert.equal(round.mode.level, 'pro');
-  assert.equal(round.mode.theme, 'crash2015');
-  const start = round.b[round.P][0];
-  assert.ok(start >= '2015-06-01' && start <= '2016-01-31');
+  assert.equal(round.mode.screen, 'macd');
+  assert.equal(round.L, 30);
+  assert.ok(engine.matchesScreen('macd', round.b.slice(0,round.P)));
+});
+
+function financed(leverage, length = 6, level = 'pro') {
+  const R = game(length).R;
+  R.mode = {level, leverage};
+  R.b.forEach(row => { row[1] = row[2] = 10; });
+  return createGame(R);
+}
+
+test('专业档开放 1–100 倍整数，其余档位始终为现金账户', () => {
+  for (const n of [0,1,1.5,101,Infinity,null]) assert.equal(financed(n).leverage,1);
+  for (const level of ['regular','rookie']) assert.equal(financed(100,6,level).leverage,1);
+  for (const n of [1,2,37,100]) {
+    const g = financed(n);
+    assert.equal(g.leverage,n);
+    assert.ok(gameAct(g,'buy'));
+    assert.ok(g.cash >= 0);
+    const a = engine.accountAt(g);
+    assert.ok(Math.abs(a.equity - (g.base-a.holdings*.0003)) < 1e-7);
+    assert.equal(a.loan, a.holdings - a.holdings / n);
+    assert.equal(g.marginCall,false);
+  }
+});
+
+test('按自然日和实际卖出份额分摊借款与利息，最终权益扣除全部费用', () => {
+  const g = financed(3);
+  g.R.b[g.P][0] = '2026-02-28';
+  gameAct(g,'buyHalf');
+  const first = g.lots[0].loan;
+  gameAct(g,'buy');
+  const second = g.lots[1].loan;
+  const total = g.shares*10;
+  revealDay(g);
+  assert.ok(gameAct(g,'sellHalf'));
+  const partial = g.trades[0];
+  assert.ok(Math.abs(partial.interest-first*.06*4/365)<1e-7);
+  assert.ok(Math.abs(engine.accountAt(g).loan-second)<1e-7);
+  revealDay(g);
+  gameAct(g,'sell');
+  assert.ok(gameSettle(g,true));
+  const interest = (first * 4 + second * 2) * .06 / 365;
+  assert.ok(Math.abs(g.interestPaid - interest)<1e-7);
+  assert.ok(Math.abs(g.cash - (g.base-total*(.0003*2+.0005)-interest))<1e-6);
+  assert.equal(engine.accountAt(g).loan,0);
+  assert.equal(buildRecord(g).interest,g.interestPaid);
+});
+
+test('收盘触发强平锁定操作，次日即使反弹仍按开盘价平仓，不绕过 T+1', () => {
+  const g = financed(100);
+  g.R.b[g.P][2] = 9.9;
+  assert.ok(takeAction(g,'a'));
+  assert.equal(g.marginCall,true);
+  assert.equal(g.trades.length,0);
+  assert.equal(takeAction(g,'a'),false);
+  assert.equal(gameSettle(g,true),null);
+  assert.ok(takeAction(g,'b'));
+  assert.equal(g.done,true);
+  assert.equal(g.forced,true);
+  assert.equal(g.trades.length,1);
+  assert.equal(g.trades[0].hold,1);
+  assert.equal(g.trades[0].sPrice,10);
+  assert.equal(g.exit.phase,'open');
+  assert.equal(buildRecord(g).forced,true);
+  assert.ok(g.cash > 0);
+});
+
+test('隔夜跳空在减仓指令之前强平，穿仓只扣到零，不读取当日收盘价', () => {
+  const g = financed(20);
+  g.R.b[g.P+1][1] = 9;
+  g.R.b[g.P+1][2] = 100;
+  assert.ok(takeAction(g,'a'));
+  assert.ok(takeAction(g,'position'));
+  assert.equal(g.order,'sellHalf');
+  assert.ok(takeAction(g,'b'));
+  assert.equal(g.trades.length,1);
+  assert.equal(g.done,true);
+  assert.equal(g.shares,0);
+  assert.equal(g.cash,0);
+  assert.equal(g.result.ret,-1);
+  assert.ok(g.shortfall > 0);
+  assert.equal(g.eq.at(-1),0);
+  assert.equal(g.result.bh,9/10-1);
+  assert.equal(g.order,null);
+});
+
+test('续期首日开盘检查强平，阶段末触发风险按收盘结算', () => {
+  for (const late of [true,false]) {
+    const g = financed(20,2);
+    g.R.b[g.P+1][2] = late ? 10 : 9.6;
+    g.R.b[g.P+2][1] = 9.6;
+    gameAct(g,'buy');
+    gameAct(g,'hold');
+    revealDay(g);
+    if (late) assert.ok(extendStage(g));
+    assert.equal(g.done,true);
+    assert.equal(g.forced,true);
+    assert.equal(g.trades[0].sPrice,9.6);
+    assert.equal(g.trades[0].hold,late?2:1);
+    assert.ok(g.cash>0 && g.cash<g.base);
+  }
+});
+
+function series(fn) {
+  return Array.from({length:60},(_,i)=>{
+    const [p,v] = fn(i);
+    return [String(i),p,p,p,p,v || 100];
+  });
+}
+test('八种技术条件均可筛出样本，平盘不命中；随机不限信号', () => {
+  const fixtures = {
+    macd: i=>[i===59?11:10],
+    breakout:i=>[i===59?11:10,i===59?150:100],
+    oversold:i=>[i===59?9:10],
+    trend:i=>[10+i*.05],
+    pullback:i=>[10+i*.01,i===59?50:100],
+    rsi:i=>[i===59?12:12-i*.01],
+    boll:i=>[i===58?9:10],
+    expansion:i=>[10+i*.01,100+i],
+  };
+  const flat = series(()=>[10]);
+  assert.ok(engine.matchesScreen('any',flat));
+  for (const [key,fn] of Object.entries(fixtures)) {
+    assert.equal(engine.matchesScreen(key,flat),false,key);
+    assert.equal(engine.matchesScreen(key,series(fn)),true,key);
+  }
+});
+
+test('当日才出现的放量突破不能用于今天开局，数据不足30日不抽', () => {
+  const bars = Array.from({length:91},(_,i)=>{
+    const d = new Date(Date.UTC(2022,1,i+1)).toISOString().slice(0,10);
+    const p = i < 60 ? 10 : 10.5+Math.sin((i-60)/5);
+    return [d,p,p,p+.05,p-.05,i===60?200:100];
+  });
+  const index = {map:Object.fromEntries(bars.map(b=>[b[0],3000]))};
+  const pick = bs=>engine.candidateRounds(bs,['x','test'],index,{screen:'breakout',style:'any',level:'regular'},bars[60][0],bars[62][0]);
+  assert.equal(pick(bars.slice(0,90)).length,0);
+  const choices = pick(bars);
+  assert.equal(choices.length,1);
+  assert.equal(choices[0].round.b[60][0],bars[61][0]);
+});
+
+test('五种陪练开盘均不接触未揭晓收盘，合并同日同向信号，支持关闭', () => {
+  const b = series(()=>[10]);
+  b.push(['60',10,11,11,10,200],['61',11,8,11,8,300]);
+  const g = createGame({P:60,L:2,c:'test',b,sh:b.map(()=>3000),is:b.map(()=>3000)});
+  assert.equal(engine.getSignals(g).some(r=>r.day===60),false);
+  revealDay(g);
+  const rows = engine.getSignals(g);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].day,60);
+  assert.deepEqual(Array.from(rows[0].buy,x=>x[0]),['trend','break']);
+  assert.equal(engine.getSignals(g,['break'])[0].buy.length,1);
+  assert.equal(engine.getSignals(g,[]).length,0);
+  assert.ok(gameAct(g,'wait'));
+  assert.ok(engine.getSignals(g).every(r=>r.day<=60));
+  revealDay(g);
+  assert.equal(engine.getSignals(g).at(-1).sell.length,2);
 });
