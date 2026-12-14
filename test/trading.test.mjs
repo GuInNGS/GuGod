@@ -7,7 +7,7 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const engine = vm.createContext({});
 vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], engine);
 const { createGame, gameAct, revealDay, canBuy, canSell, canBail, sellAt, gameSettle,
-  extendStage, buildRecord, comparisonLines, positionAction, tradeEntries } = engine;
+  extendStage, buildRecord, comparisonLines, positionAction, tradeEntries, takeAction, orderOptions } = engine;
 
 function game(length = 6, cash = 100000) {
   const b = Array.from({ length: 10 }, (_, i) => [
@@ -19,6 +19,73 @@ function game(length = 6, cash = 100000) {
     iK: b.map((_, i) => [3000 + i * 10]),
   }, cash);
 }
+
+test('收盘预选、改选、撤销均不推进日期，也不动现金和持仓', () => {
+  const g = game();
+  assert.ok(takeAction(g, 'b'));
+  const before = JSON.stringify(g);
+  assert.ok(takeAction(g, 'a'));
+  assert.equal(g.order, 'buy');
+  assert.equal(canBail(g), false);
+  assert.equal(gameSettle(g, true), null);
+  assert.ok(takeAction(g, 'position'));
+  assert.equal(g.order, 'buyHalf');
+  assert.ok(takeAction(g, 'position'));
+  assert.equal(JSON.stringify(g), before);
+  assert.ok(takeAction(g, 'b'));
+  assert.equal(g.idx, g.P + 1);
+  assert.equal(g.shares, 0);
+});
+
+test('半仓当日仅可选次日卖单，确认进入次日才卖出，不能在同一开盘重新买入', () => {
+  const g = game();
+  assert.ok(takeAction(g, 'position'));
+  const bought = g.shares;
+  assert.equal(g.position, 'half');
+  assert.ok(takeAction(g, 'a'));
+  assert.equal(g.order, 'sell');
+  assert.equal(g.trades.length, 0);
+  assert.equal(g.shares, bought);
+  assert.equal(g.idx, g.P);
+  assert.ok(takeAction(g, 'b'));
+  assert.equal(g.phase, 'open');
+  assert.equal(g.order, null);
+  assert.equal(g.trades[0].hold, 1);
+  assert.equal(g.trades[0].sPrice, g.R.b[g.P+1][1]);
+  assert.equal(takeAction(g, 'a'), false);
+  assert.equal(takeAction(g, 'position'), false);
+  assert.equal(g.shares, 0);
+});
+
+test('收盘不根据明日开盘价提前禁用，确认后资金不足仍能重新下单', () => {
+  const g = game(6, 2300);
+  assert.ok(takeAction(g, 'b'));
+  const before = JSON.stringify(orderOptions(g));
+  g.R.b[g.P + 1][1] = 15;
+  assert.equal(JSON.stringify(orderOptions(g)), before);
+  assert.ok(takeAction(g, 'position'));
+  assert.ok(takeAction(g, 'b'));
+  assert.equal(g.order, null);
+  assert.equal(g.cash, 2300);
+  assert.match(orderOptions(g).position.reason, /不足一手/);
+  assert.equal(takeAction(g, 'position'), false);
+  assert.ok(takeAction(g, 'a'));
+  assert.equal(g.shares, 100);
+});
+
+test('接近阶段末不能预选买单，卖出旧仓仍可成交并续期', () => {
+  const g = game(2);
+  assert.ok(takeAction(g, 'position'));
+  assert.equal(takeAction(g, 'position'), false);
+  assert.equal(g.order, null);
+  assert.ok(takeAction(g, 'a'));
+  assert.ok(takeAction(g, 'b'));
+  assert.equal(g.shares, 0);
+  assert.ok(takeAction(g, 'b'));
+  assert.equal(takeAction(g, 'b'), false);
+  assert.ok(extendStage(g));
+  assert.ok(takeAction(g, 'a'));
+});
 
 for (const kind of ['buyHalf', 'buy']) {
   test(`${kind} 昨收委托占用今开，今收委托最早明开成交`, () => {
