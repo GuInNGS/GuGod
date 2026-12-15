@@ -394,11 +394,13 @@ function financed(leverage, length = 6, level = 'pro') {
   return createGame(R);
 }
 
-test('专业档开放 1–100 倍整数，其余档位始终为现金账户', () => {
+test('三档难度都可按局选择杠杆，缺省及异常倍数使用自有资金', () => {
   for (const n of [0,1,1.5,101,Infinity,null]) assert.equal(financed(n).leverage,1);
-  for (const level of ['regular','rookie']) assert.equal(financed(100,6,level).leverage,1);
-  for (const n of [1,2,37,100]) {
-    const g = financed(n);
+  assert.equal(financed(10,6,'unknown').leverage,1);
+  for (const level of ['rookie','regular','pro']) for (const n of [1,2,37,100]) {
+    assert.equal(engine.validMode({level}).leverage,1);
+    const g = financed(n,6,level);
+    assert.equal(engine.describeMode(g.R.mode).includes(n + '×'), n > 1);
     assert.equal(g.leverage,n);
     assert.ok(gameAct(g,'buy'));
     assert.ok(g.cash >= 0);
@@ -542,4 +544,77 @@ test('五种陪练开盘均不接触未揭晓收盘，合并同日同向信号�
   assert.ok(engine.getSignals(g).every(r=>r.day<=60));
   revealDay(g);
   assert.equal(engine.getSignals(g).at(-1).sell.length,2);
+});
+
+test('旧偏好中的高杠杆不会自动开启，历史局仍显示原倍数', () => {
+  const old = {level:'pro', style:'trend', screen:'macd', leverage:100};
+  const ctx = vm.createContext({ localStorage: { getItem: () => JSON.stringify(old) } });
+  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], ctx);
+  assert.equal(ctx.readMode().leverage, 1);
+  assert.equal(ctx.readMode().style, 'trend');
+  assert.equal(ctx.readMode().screen, 'macd');
+  assert.match(ctx.describeMode(old), /100×/);
+});
+
+test('理由只记在决策时点，改选或撤销不会重复记录，含观望和提前结算', () => {
+  const g = game();
+  g.judgment = {view:'观望',tags:['装死再看'],text:''};
+  takeAction(g, 'b');
+  assert.equal(g.judgment, null);
+  const draft = {view:'看涨',tags:['MACD 看好','量能逐步放大'],text:'等回踩'};
+  g.judgment = draft;
+  for (const side of ['a','a','a','position']) assert.ok(takeAction(g,side));
+  assert.equal(g.judgments.length,1);
+  assert.equal(g.judgment,draft);
+  takeAction(g,'b');
+  assert.equal(g.judgment,null);
+  assert.equal(g.lots[0].bIdx, g.P+1);
+  g.judgment = {view:'',tags:['我在赌'],text:''};
+  assert.equal(takeAction(g,'a'),false);
+  assert.ok(g.judgment);
+  takeAction(g,'b');
+  takeAction(g,'b');
+  g.judgment = {view:'看空',tags:[],text:'<自定义>'};
+  assert.ok(gameSettle(g,true));
+  const rec = JSON.parse(JSON.stringify(buildRecord(g)));
+  assert.deepEqual(rec.judgments.map(j=>[j.idx-g.P,j.phase,j.action]), [
+    [0,'open','观望'], [0,'close','半仓买入'], [1,'open','持有'], [2,'open','提前结算'],
+  ]);
+  assert.deepEqual(rec.judgments[1],{...draft,idx:g.P,phase:'close',action:'半仓买入'});
+  assert.equal(rec.judgments[3].text, '<自定义>');
+});
+
+test('判断不影响成交和收益，跳过、续期与新局均不继承上一时点的理由', () => {
+  const marked = game(2), plain = game(2);
+  for (const g of [marked, plain]) {
+    if (g === marked) g.judgment = {view:'看涨', tags:[], text:''};
+    for (const side of ['a','b','b']) assert.ok(takeAction(g,side));
+    assert.ok(extendStage(g));
+    assert.equal(g.judgment,null);
+    assert.ok(gameSettle(g,true));
+  }
+  assert.deepEqual(marked.trades,plain.trades);
+  assert.deepEqual(marked.result,plain.result);
+  assert.equal(buildRecord(marked).judgments.length,1);
+  assert.equal(buildRecord(plain).judgments.length,0);
+  assert.equal(game().judgments.length,0);
+});
+
+test('资金不足和次日强平时保留原判断，复盘不误记成交', () => {
+  const g = game(6,1200);
+  revealDay(g);
+  g.judgment = {view:'看涨',tags:[],text:''};
+  takeAction(g,'a');
+  takeAction(g,'b');
+  assert.equal(g.shares,0);
+  assert.equal(g.judgments[0].action,'全仓买入（未成交）');
+  const h = financed(10,6,'rookie');
+  gameAct(h,'buy');
+  h.R.b[h.idx+1][1] = 9;
+  h.judgment = {view:'看空',tags:[],text:''};
+  takeAction(h,'a');
+  takeAction(h,'b');
+  assert.ok(h.forced);
+  assert.equal(buildRecord(h).judgments[0].action, '次日强平');
+  assert.equal(h.judgments[0].idx,h.P);
 });

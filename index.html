@@ -575,7 +575,7 @@
   .session-icon{display:flex;color:var(--gold)}
   .ticket svg,.portfolio svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #fillTime{font-size:12px;color:#ccdbd3}
-  #btnEnd{min-height:44px;margin-left:auto;color:#ceb992;font-size:13px;white-space:nowrap}
+  #btnEnd{min-height:44px;color:#ceb992;font-size:13px;white-space:nowrap}
   #btnEnd:hover{color:#ffe4b4}
   #btnEnd:disabled{opacity:.48;cursor:default}
   .order-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -754,7 +754,14 @@
   .fixed-days small{font-size:11px;font-weight:400;color:var(--gold)}
   #screenHint,#levHint{color:#a9bdb4;font-size:12px;line-height:1.55;margin:6px 0 15px}
   #levHint.risk,.risk{color:#ffac8c}
-  #leverBox{border-top:1px solid var(--line2);padding-top:8px}
+  .lever-toggle{display:flex;align-items:center;gap:9px;border-top:1px solid var(--line2);min-height:46px;cursor:pointer;font-size:14px}
+  .lever-toggle small{margin-left:auto;color:var(--muted)}
+  #levOn{appearance:none;position:relative;width:36px;height:22px;margin:0;border:1px solid #526960;border-radius:15px;background:#0b1816;cursor:pointer}
+  #levOn::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#98aba1;transition:transform .15s}
+  #levOn:checked{border-color:var(--gold);background:#514830}
+  #levOn:checked::after{transform:translateX(14px);background:var(--gold)}
+  #levOn:checked+span{color:var(--gold)}
+  #leverBox{padding-top:2px}
   .lever-head,.presets,.lev-input{display:flex;align-items:center;justify-content:space-between;gap:6px}
   .presets button,.lev-input{border:1px solid var(--line2);border-radius:8px;min-height:36px;background:#091a16;color:#dbebe1;font-size:13px}
   .presets button{padding:0 10px;cursor:pointer}
@@ -837,6 +844,42 @@
     #trainView:has(#marginSummary:not([hidden])) .chart-card{min-height:221px}
     #trainView:has(#marginSummary:not([hidden])) .canvas-wrap{min-height:125px}
   }
+  .ticket{container-type:inline-size}
+  #btnJudge{margin-left:auto;cursor:pointer;white-space:nowrap;border:1px solid #536454;background:#23332a;color:var(--gold);border-radius:8px;padding:0 9px;font-size:13px;min-height:38px}
+  #btnJudge:hover,#btnJudge.active,.judge-choices [aria-pressed=true]{background:#443a25;border-color:#d6ad6a;color:#ffdf9d}
+  @container(max-width:325px){.ticket-head{gap:6px}.ticket-head .session-icon{display:none}}
+  @container(max-width:286px){#fillTime{display:none}}
+  .ticket-head:has(#btnJudge[hidden]) #btnEnd{margin-left:auto}
+  #judgeDialog{width:min(440px,94vw);max-height:90dvh;padding:0;background:#0d201d;color:var(--txt);border:1px solid #42584d;border-radius:18px;overscroll-behavior:contain}
+  #judgeDialog::backdrop{background:#020c0ba8;backdrop-filter:blur(4px)}
+  #judgeForm{padding:clamp(14px,4vw,22px)}
+  #judgeForm header,#judgeForm footer{display:flex;justify-content:space-between;align-items:center;gap:18px}
+  #judgeForm h2,#judgeForm h3{font-size:19px;font-weight:600;margin:0}
+  #judgeForm h3{font-size:14px;margin:19px 0 10px}
+  #judgeForm small,#judgeTime{color:var(--muted);font-weight:400;font-size:12px}
+  #judgeTime{margin:0 0 14px}
+  #judgeCancel{font-size:24px;width:34px;line-height:1}
+  .judge-choices{display:flex;flex-wrap:wrap;gap:7px}
+  .judge-choices button{cursor:pointer;font-size:13px;padding:0 10px;min-height:36px;color:#d5e0da;border-radius:9px;border:1px solid #394d43;background:#142a24}
+  #judgeView button{flex:1;font-size:15px;min-height:42px}
+  #judgeView button:first-child[aria-pressed=true]{color:#ff9691;border-color:#c76260;background:#432929}
+  #judgeView button:nth-child(2)[aria-pressed=true]{color:#76dfaf;border-color:#449c78;background:#163e32}
+  #judgeText{box-sizing:border-box;display:block;background:#091915;color:var(--txt);width:100%;border:1px solid #394d43;border-radius:9px;font-family:inherit;font-size:16px;line-height:1.5;padding:10px;margin:15px 0;resize:vertical}
+  #judgeClear{min-width:54px;min-height:44px}
+  #judgeForm .gold-btn{font-size:15px;min-height:44px}
+  @media(max-height:510px) and (min-width:660px){
+    #judgeDialog{width:min(680px,94vw);max-height:96dvh}
+    #judgeForm{padding:10px 18px}
+    #judgeForm h3{margin:10px 0 6px}
+    #judgeTime{margin-bottom:6px}
+    #judgeText{margin:9px 0;height:50px}
+  }
+  #repJudges{max-height:280px;overflow:auto;border:1px solid var(--line2);border-radius:10px}
+  #repJudges article{padding:10px 13px;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+  #repJudges article+article{border-top:1px solid var(--line2)}
+  #repJudges header{color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}
+  #repJudges b{margin-right:9px}
+  #repJudges p{margin:2px 0;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -954,6 +997,7 @@
           <span class="session-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path id="sessionIcon"/></svg></span>
           <strong id="sessionTitle">开盘交易</strong>
           <span id="fillTime"></span>
+          <button id="btnJudge" type="button" aria-haspopup="dialog" title="判断理由（选填）">记理由</button>
           <button id="btnEnd" class="plain" type="button">提前结算</button>
         </div>
         <div class="order-row">
@@ -1034,14 +1078,18 @@
           <div class="fixed-days">训练周期<span>30 个交易日 <small>可续期</small></span></div>
         </div>
         <p id="screenHint" aria-live="polite"></p>
+        <label class="lever-toggle">
+          <input type="checkbox" role="switch" id="levOn" aria-label="模拟杠杆" aria-controls="leverBox">
+          <span>模拟杠杆</span><small id="levState">关闭 · 仅用自有资金</small>
+        </label>
         <div id="leverBox" hidden>
-          <div class="lever-head"><label for="levNum">模拟杠杆</label>
-            <div class="presets"><button type="button" data-lev="1">1×</button><button type="button" data-lev="3">3×</button>
+          <div class="lever-head"><label for="levNum">倍数</label>
+            <div class="presets"><button type="button" data-lev="2">2×</button><button type="button" data-lev="3">3×</button>
               <button type="button" data-lev="10">10×</button><button type="button" data-lev="100">100×</button></div>
-            <div class="lev-input"><input id="levNum" type="number" inputmode="numeric" min="1" max="100" step="1" value="1" aria-label="杠杆倍数">×</div>
+            <div class="lev-input"><input id="levNum" type="number" inputmode="numeric" min="2" max="100" step="1" value="2" aria-label="杠杆倍数">×</div>
           </div>
-          <input id="levRange" type="range" min="1" max="100" value="1" aria-label="调整杠杆倍数">
-          <p id="levHint"></p>
+          <input id="levRange" type="range" min="2" max="100" value="2" aria-label="调整杠杆倍数">
+          <p id="levHint" class="risk"></p>
         </div>
         <button id="startGo" class="gold-btn"><span id="startText">开始训练</span><span aria-hidden="true">→</span></button>
         <button class="plain" id="startCancel" hidden>返回本局</button>
@@ -1053,6 +1101,21 @@
 <dialog id="info" aria-labelledby="infoTitle">
   <header><h2 id="infoTitle"></h2><button class="plain" id="infoClose" aria-label="关闭">×</button></header>
   <div id="infoBody"></div>
+</dialog>
+
+<dialog id="judgeDialog" aria-labelledby="judgeTitle">
+  <form method="dialog" id="judgeForm">
+    <header><h2 id="judgeTitle">判断理由 <small>选填</small></h2>
+      <button type="button" class="plain" id="judgeCancel" aria-label="取消修改">×</button>
+    </header>
+    <p id="judgeTime"></p>
+    <div id="judgeView" class="judge-choices" role="group" aria-label="方向"></div>
+    <h3>为什么这么想？<small>可多选</small></h3>
+    <div id="judgeTags" class="judge-choices" role="group" aria-label="理由"></div>
+    <textarea id="judgeText" rows="2" maxlength="120" aria-label="其他理由" placeholder="其他理由，或补充自己的想法（最多 120 字）"></textarea>
+    <footer><button class="plain" id="judgeClear" type="button">清空</button>
+      <button class="gold-btn" type="submit">记下判断</button></footer>
+  </form>
 </dialog>
 
 <!-- ============ 复盘弹层 ============ -->
@@ -1086,6 +1149,10 @@
       <div class="rep-chart"><canvas id="repEq"></canvas></div>
     </div>
 
+    <section class="rep-sec" id="repJudgeSec" hidden>
+      <h3>判断回顾 <span class="tag" id="repJudgeCount"></span></h3>
+      <div id="repJudges"></div>
+    </section>
     <div class="rep-sec" id="repTradesSec">
       <h3>逐笔明细 <span class="tag">含佣金万3(最低5元)+印花税万5</span></h3>
       <div class="tbl-wrap">
@@ -1237,7 +1304,7 @@ function matchesScreen(screen, history) {
 }
 function leverageOf(mode) {
   const n = Number(mode?.leverage);
-  return mode?.level === 'pro' && Number.isInteger(n) && n >= 1 && n <= 100 ? n : 1;
+  return Object.hasOwn(LEVELS, mode?.level) && Number.isInteger(n) && n >= 1 && n <= 100 ? n : 1;
 }
 const API_TIMEOUT = 9000;
 
@@ -1486,7 +1553,7 @@ function validMode(value) {
   };
 }
 function readMode() {
-  try { return validMode(JSON.parse(localStorage.getItem(PREF_KEY))); }
+  try { return { ...validMode(JSON.parse(localStorage.getItem(PREF_KEY))), leverage: 1 }; }
   catch { return { ...DEFAULT_MODE }; }
 }
 let selectedMode = readMode();
@@ -1494,7 +1561,7 @@ function describeMode(mode) {
   if (!mode) return '经典模式';
   const { level, style, screen, leverage } = validMode(mode);
   const condition = screen !== 'any' ? SCREENS[screen][0] : Object.hasOwn(OLD_THEMES,mode.theme) ? OLD_THEMES[mode.theme] : '';
-  return [LEVELS[level].name, STYLES[style].name, condition, level === 'pro' ? leverage + '×' : ''].filter(Boolean).join(' · ');
+  return [LEVELS[level].name, STYLES[style].name, condition, leverage > 1 ? leverage + '×' : ''].filter(Boolean).join(' · ');
 }
 function levelOf(g) { return LEVELS[g.R.mode?.level] || LEVELS.regular; }
 
@@ -1869,7 +1936,7 @@ function createGame(R, base) {
     phase: 'open',              // 'open'=开盘断点（只露开盘价）/ 'close'=整天已揭晓
     base: start,                // 本局起始权益（连续账户 = 上一局结算权益）
     cash: start, position: 'flat', lots: [], shares: 0, buyPrice: 0, buyCost: 0,
-    lastFillIdx: -1, order: null, trades: [], eq: [], done: false, result: null,
+    lastFillIdx: -1, order: null, judgment: null, judgments: [], trades: [], eq: [], done: false, result: null,
     leverage: leverageOf(R.mode), interestPaid: 0, marginCall: false, forced: false, shortfall: 0,
     startedAt: new Date().toISOString(),
   };
@@ -2042,6 +2109,13 @@ function heldDaysOf(trades) {
 
 function tradeEntries(trade) { return trade.entries || [trade]; }
 
+// 草稿只属于当前决策点。改选和撤单都不移动时钟，推进时才记一次。
+function saveJudgment(g, action) {
+  if (!g.judgment) return;
+  g.judgments.push({ ...g.judgment, idx: g.idx, phase: g.phase, action });
+  g.judgment = null;
+}
+
 /** 两个决策时点共用实际成交日的交易额度：
  *  开盘断点（phase='open'）→ 按「今天开盘价」成交，当天随即揭晓，收盘还能再做一次决定；
  *  收盘决定（phase='close'）→ 按「次日开盘价」成交，落到下一个交易日的开盘断点。 */
@@ -2051,15 +2125,24 @@ function gameAct(g, kind) {
   if (!open && g.idx >= g.lastIdx) return false;   // 收盘相位到末日就不再下单，交给结算
   const fill = fillIdxOf(g);
   if (!open && g.leverage > 1 && (g.marginCall || accountAt(g, fill, openOf(g, fill)).breached)) {
+    saveJudgment(g, '次日强平');
     return forceExit(g, fill);
   }
+  let action;
   if (kind === 'buy' || kind === 'buyHalf') {
     if (!canBuy(g) || (kind === 'buyHalf' && g.position !== 'flat')) return false;
     // 昨晚下的委托要等开盘才知道资金是否够一手。未成交也应推进到开盘。
-    if (!buyAt(g, fill, kind === 'buyHalf') && open) return false;
+    action = kind === 'buyHalf' ? '半仓买入' : g.shares ? '加到满仓' : '全仓买入';
+    if (!buyAt(g, fill, kind === 'buyHalf')) {
+      if (open) return false;
+      action += '（未成交）';
+    }
   } else if (kind === 'sell' || kind === 'sellHalf') {
     if (!sellAt(g, fill, undefined, kind === 'sellHalf')) return false;
-  } else if (kind !== 'hold' && kind !== 'wait') return false;
+    action = kind === 'sellHalf' ? '减仓一半' : '全部卖出';
+  } else if (kind === 'hold' || kind === 'wait') action = g.shares ? '持有' : '观望';
+  else return false;
+  saveJudgment(g, action);
   g.order = null;
   if (open) g.phase = 'close';                     // 开盘成交后，当天随即揭晓
   else { g.idx = fill; g.phase = 'open'; }
@@ -2069,6 +2152,7 @@ function gameAct(g, kind) {
 /** 开盘断点 → 揭晓完整一天（不下单也能看收盘） */
 function revealDay(g) {
   if (g.done || g.phase !== 'open') return false;
+  saveJudgment(g, g.shares ? '持有' : '观望');
   g.phase = 'close';
   endOfDecision(g);
   return true;
@@ -2098,6 +2182,7 @@ function gameSettle(g, bail = false) {
     g.cash = 0;
   }
   if (bail) {
+    saveJudgment(g, g.forced ? '强平' : '提前结算');
     g.cutIdx = g.lastIdx = g.idx;
     g.L = g.idx - g.P + 1;
     g.exit = { type: 'bail', date: g.R.b[g.idx][0], day: g.L, phase: g.phase };
@@ -2200,6 +2285,7 @@ function buildRecord(g) {
     ts: new Date().toISOString(),
     ver: VER, mode: R.mode || null,
     leverage: g.leverage, interest: g.interestPaid, forced: g.forced, shortfall: g.shortfall,
+    judgments: g.judgments,
     signals: g.signals ? getSignals(g) : [],
     rid: g.rid, code: R.c, name: R.n, len: g.L,
     stages: g.stage || 1,
@@ -2890,6 +2976,7 @@ function fxFrame(t) {
 
 /* ---------------- 版本日志与开局设置 ---------------- */
 const RELEASES = [
+  ['2.1.0', '落笔有据', '2026-12-15', '三档难度都可单局开启模拟杠杆。交易或观望前可记下方向和理由，结算后按时点复盘。'],
   ['2.0.0', '群策观盘', '2026-12-15', '五位智能陪练共用信号栏，重绘买卖标记。固定 30 日开局，可按八种技术条件选股。专业档开放 1 至 100 倍模拟杠杆。'],
   ['1.8.1', '指尖看盘', '2026-12-15', '重做训练页和手机交易区。开盘直接成交，收盘可先选、改选或撤销委托，再确认进入次日。支持切换副图、查看可卖股数和成交提示。'],
   ['1.8.0', '因势入局', '2026-12-14', '新增三档难度和六种选股偏好。墨金界面上线，开局、训练和复盘都有对应提示。'],
@@ -2921,8 +3008,9 @@ const RULES = [
   ['选择难度', '在符合主题和偏好的真实历史区间中，小白更容易抽到首阶段上涨的行情，高手不按涨跌加权，专业档更常遇到下跌。三档都有涨有跌，续期沿原行情继续。'],
   ['选股条件', '固定 30 个交易日开局，可续期。条件须在开局前一日收盘成立。不限条件时随机选股，投资偏好只对合格区间加权。白马蓝筹限定代表股名单，强势龙头按相对强度筛选。'],
   ['智能陪练', '顶部「智能陪练」可独立开关五种策略。图中红买绿卖为你的成交，陪练栏的向上和向下标记分别是收盘买入与卖出信号。数字表示同向策略数，点击日线或打开陪练可查看来源。'],
-  ['模拟杠杆', '仅专业档可选，默认 1 倍。半仓使用一半可用现金作保证金和佣金。融资按年息 6% 单利、自然日 / 365 计费，卖出按批次归还本金与利息。'],
+  ['模拟杠杆', '各难度默认关闭，仅用自有资金。开启后可选 2 至 100 倍，续期沿用，下一局默认关闭。半仓使用一半可用现金作保证金和佣金。融资按年息 6% 单利、自然日 / 365 计费，卖出按批次归还本金与利息。'],
   ['模拟强平', '每日开盘、收盘检查。账户净权益不高于剩余初始保证金的 50% 时触发全仓强平。开盘触发优先于委托，收盘触发锁定至次日开盘，阶段末按收盘结算。仍执行 T+1。跳空穿仓按零权益结算，重开需重置模拟账户。仅为游戏规则。'],
+  ['判断理由', '操作前点「记理由」，可选看涨、看空或观望，勾选理由或自己填写。每次只标记当前开盘或收盘，确认操作或推进后记入复盘。留空也能直接操作。'],
   ['开盘交易', '每个开盘最多成交一笔。可以按开盘价直接下单，或点「看收盘」观望。当天买入的股票最快在下一个交易日卖出。'],
   ['收盘委托', '先选买卖或调仓，再点「确认委托」进入次日开盘。再次点选可撤销，点另一项可改选。未选委托时直接进入次日，不交易。'],
   ['键盘与图表', '← 买卖，↑ 调仓，→ 推进或确认委托。可切换成交量、MACD、上证副图。滚轮或双指缩放图表。'],
@@ -2990,38 +3078,42 @@ function refreshChoices() {
   const style = document.querySelector('input[name=style]:checked').value;
   $('startQuip').textContent = LEVELS[level].intro;
   $('styleHint').textContent = STYLES[style].hint;
-  $('leverBox').hidden = level !== 'pro';
   $('screenHint').textContent = SCREENS[$('screenSel').value][1];
   $('start').querySelectorAll('input[type=radio]').forEach(input => {
     drawChoice(input.parentElement.querySelector('canvas'), input.value, input.checked);
   });
 }
 function setLeverage(value) {
-  const n = clamp(Math.round(Number(value)) || 1, 1, 100);
+  const enabled = $('levOn').checked;
+  $('leverBox').hidden = !enabled;
+  $('levState').textContent = enabled ? '仅本局 · 续期沿用' : '关闭 · 仅用自有资金';
+  const n = clamp(Math.round(Number(value)) || 2, 2, 100);
   $('levNum').value = $('levRange').value = n;
   document.querySelectorAll('[data-lev]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.lev === n));
-  $('levHint').textContent = n === 1 ? '1 倍使用自有资金。提高倍数会放大亏损，最高 100 倍。'
-    : '满仓逆向波动约 ' + fmt(50/n, 2) + '% 即可能触发强平。模拟年息 6%，按自然日计息。隔夜跳空可能使权益归零。';
-  $('levHint').classList.toggle('risk', n > 1);
+  $('levHint').textContent = '满仓逆向波动约 ' + fmt(50/n, 2) + '% 即可能触发强平。模拟年息 6%，按自然日计息。隔夜跳空可能使权益归零。';
 }
 function writeChoices(mode) {
   for (const input of $('start').querySelectorAll('input[type=radio]')) input.checked = mode[input.name] === input.value;
   $('screenSel').value = mode.screen;
+  $('levOn').checked = mode.leverage > 1;
   setLeverage(mode.leverage);
   refreshChoices();
 }
 const START = { open: true };
-function hasTrade() { return G.game && !G.game.done && (G.game.lastFillIdx >= 0 || !!G.game.order); }
+function hasDecisions() {
+  const g = G.game;
+  return g && !g.done && (g.lastFillIdx >= 0 || !!g.order || !!g.judgment || g.judgments.length > 0);
+}
 function showStart() {
   START.open = true;
   const acc = loadAcc();
   $('startAcc').textContent = '¥' + money(acc.equity);
   $('startRet').textContent = pctS(acc.equity / INIT_CASH - 1);
   $('startRounds').textContent = (acc.rounds || 0) + ' 局';
-  $('startText').textContent = hasTrade() ? '保存到下一局' : '开始训练';
+  $('startText').textContent = hasDecisions() ? '保存到下一局' : '开始训练';
   $('startCancel').hidden = !G.game;
   $('startCancel').textContent = G.game?.done ? '返回上一局' : '返回本局';
-  $('setupFoot').textContent = hasTrade() ? '本局交易和已选委托将保留，设置从下局生效。' : '真实历史行情 · 隐藏标的与日期 · T+1 交易';
+  $('setupFoot').textContent = hasDecisions() ? '本局操作、判断和委托将保留，设置从下局生效。' : '真实历史行情 · 隐藏标的与日期 · T+1 交易';
   writeChoices(selectedMode);
   $('start').classList.remove('hidden');
   document.querySelector('.app').inert = true;
@@ -3039,11 +3131,11 @@ function startGame() {
   selectedMode = validMode({
     level: document.querySelector('input[name=level]:checked').value,
     style: document.querySelector('input[name=style]:checked').value,
-    screen: $('screenSel').value, leverage: Number($('levNum').value),
+    screen: $('screenSel').value, leverage: $('levOn').checked ? Number($('levNum').value) : 1,
   });
-  try { localStorage.setItem(PREF_KEY, JSON.stringify(selectedMode)); } catch {}
+  try { localStorage.setItem(PREF_KEY, JSON.stringify({ ...selectedMode, leverage: 1 })); } catch {}
   hideStart();
-  if (hasTrade()) {
+  if (hasDecisions()) {
     showSplash('已保存，下局生效');
     return;
   }
@@ -3059,6 +3151,7 @@ function initUI() {
   document.querySelectorAll('.ver').forEach(node => { node.textContent = 'v' + VER; });
   for (const [key, [name]] of Object.entries(SCREENS)) $('screenSel').add(new Option(name, key));
   $('screenSel').addEventListener('change', refreshChoices);
+  $('levOn').addEventListener('change', () => setLeverage($('levNum').value));
   $('levNum').addEventListener('change', e => setLeverage(e.target.value));
   $('levRange').addEventListener('input', e => setLeverage(e.target.value));
   document.querySelectorAll('[data-lev]').forEach(b => b.addEventListener('click', () => setLeverage(b.dataset.lev)));
@@ -3126,6 +3219,8 @@ async function newRound() {
       return;
     }
     G.game = createGame(R, loadAcc().equity);
+    // 杠杆只对这一局生效。抽局失败可重试，续期仍使用本局倍数。
+    selectedMode = { ...mode, leverage: 1 };
     G.hover = -1;
     G.saved = false;
     G.lastRec = null;
@@ -3394,6 +3489,47 @@ function orderButton(button, choice, selected, key, open) {
     + '<span>' + (open ? name : label)
     + '<small>' + sub + '</small></span><kbd>' + key + '</kbd>';
 }
+function initJudgments() {
+  const dialog = $('judgeDialog'), view = $('judgeView'), tags = $('judgeTags');
+  function choices(group, labels) {
+    for (const label of labels) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.onclick = () => {
+        const select = button.getAttribute('aria-pressed') !== 'true';
+        if (group === view) for (const other of view.children) other.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', select);
+      };
+      group.append(button);
+    }
+  }
+  choices(view, ['看涨', '看空', '观望']);
+  choices(tags, ['MACD 看好', 'MACD 走弱', '量能逐步放大', '量能萎缩', '突破压力位', '跌破支撑位',
+    '回踩企稳', '冲高回落', '纯感觉，说不清楚', '我在赌', '装死再看']);
+  $('btnJudge').onclick = () => {
+    const g = G.game;
+    if (!g || g.done || g.marginCall || G.busy) return;
+    const draft = g.judgment;
+    $('judgeTime').textContent = '第 ' + (g.idx - g.P + 1) + ' 天 · ' + (g.phase === 'open' ? '开盘' : '收盘') + '　仅标记本次操作或观望';
+    for (const b of view.children) b.setAttribute('aria-pressed', draft?.view === b.textContent);
+    for (const b of tags.children) b.setAttribute('aria-pressed', !!draft?.tags.includes(b.textContent));
+    $('judgeText').value = draft?.text || '';
+    dialog.showModal();
+  };
+  $('judgeCancel').onclick = () => dialog.close();
+  $('judgeClear').onclick = () => {
+    for (const b of dialog.querySelectorAll('[aria-pressed]')) b.setAttribute('aria-pressed', 'false');
+    $('judgeText').value = '';
+  };
+  const picked = group => Array.from(group.querySelectorAll('[aria-pressed=true]'), b => b.textContent);
+  $('judgeForm').onsubmit = () => {
+    const draft = { view: picked(view)[0] || '', tags: picked(tags), text: $('judgeText').value.trim() };
+    G.game.judgment = draft.view || draft.tags.length || draft.text ? draft : null;
+    renderButtons();
+  };
+}
+
 function renderButtons() {
   const g = G.game, level = levelOf(g);
   const A = $('btnA'), B = $('btnB'), size = $('btnPosition'), end = $('btnEnd');
@@ -3411,6 +3547,12 @@ function renderButtons() {
   $('sessionIcon').setAttribute('d', g.done ? ICON.check : open ? ICON.open : ICON.close);
   $('sessionTitle').textContent = g.done ? '训练完成' : open ? '开盘交易' : '收盘委托';
   $('fillTime').textContent = g.done ? '' : open ? (filled ? '已成交' : '即时成交') : '次日开盘成交';
+  const judge = $('btnJudge');
+  judge.hidden = g.done || g.marginCall;
+  judge.disabled = G.busy;
+  judge.classList.toggle('active', !!g.judgment);
+  judge.textContent = g.judgment ? '✓ ' + (g.judgment.view || '已记') : '记理由';
+  judge.title = g.judgment ? '编辑判断理由' : '判断理由（选填）';
   end.textContent = level.exit;
   end.disabled = G.busy || !canBail(g);
   end.title = g.order ? '先撤销已选委托' : canBail(g) ? (open ? '按开盘价结算' : '按收盘价结算')
@@ -3612,6 +3754,37 @@ function toggleReportMark() {
   if (REP.fromHist) renderHist();
 }
 
+function renderJudgments(g, judgments = []) {
+  const list = $('repJudges');
+  list.replaceChildren();
+  list.scrollTop = 0;
+  $('repJudgeSec').hidden = !judgments.length;
+  if (!judgments.length) return;
+  $('repJudgeCount').textContent = judgments.length + ' 次 · 价格为判断时的股价';
+  for (const { idx, phase, action, view, tags, text } of judgments) {
+    const bar = g.R.b[idx];
+    if (!bar) continue;
+    const open = phase === 'open';
+    const row = document.createElement('article'), head = document.createElement('header');
+    const time = document.createElement('span'), intent = document.createElement('span');
+    time.textContent = '第 ' + (idx - g.P + 1) + ' 天 · ' + bar[0] + (open ? ' 开盘 ' : ' 收盘 ') + fmt(bar[open ? 1 : 2]);
+    const overnight = !open && ['全仓买入','半仓买入','加到满仓','全部卖出','减仓一半'].includes(action);
+    intent.textContent = overnight ? action + ' · 次日成交' : action;
+    head.append(time, intent);
+    row.append(head);
+    const body = document.createElement('p');
+    if (view) {
+      const label = document.createElement('b');
+      label.className = view === '看涨' ? 'up' : view === '看空' ? 'down' : 'flat';
+      label.textContent = view;
+      body.append(label);
+    }
+    body.append([...tags, text].filter(Boolean).join(' · '));
+    row.append(body);
+    list.append(row);
+  }
+}
+
 function openReport(g, rec, fromHist) {
   hideSplash();
   REP = { g, rec, fromHist };
@@ -3680,6 +3853,7 @@ function openReport(g, rec, fromHist) {
   $('repTag').textContent = `${lenNow} 日 · 佣金万3+印花税万5` + (full ? ` · 基准 ${R.ix}` : '');
   $('repEqTag').textContent = (full ? `策略 / 个股持有 / 基准·${R.ix}` : '策略 / 个股持有') + '（起点=100）'
     + (exitNow ? ' · 暗线为退出后的走势' : '');
+  renderJudgments(g, rec?.judgments);
   $('repTradesSec').style.display = full ? '' : 'none';
   $('repAgain').style.display = full ? 'none' : '';
   $('repAgain').textContent = eqNow <= 0 ? '重置账户' : '下一局';
@@ -4011,7 +4185,7 @@ function renderHist() {
     <tr>
       <td class="l rec-time">${new Date(r.ts).toLocaleString('zh-CN', { hour12: false })}</td>
       <td class="l rec-stock">${r.name} <span style="color:var(--dim)">${r.code}</span>${mark}${bail}
-        <div class="rec-mode">${describeMode(r.mode)}</div></td>
+        <div class="rec-mode">${describeMode(r.mode)}${r.judgments?.length ? ' · ' + r.judgments.length + ' 次判断' : ''}</div></td>
       <td class="l rec-range">${r.start} → ${r.end}</td>
       <td class="rec-len">${r.len}</td>
       <td class="rec-ret ${cls(r.ret)}">${(r.ret >= 0 ? '+' : '') + pctS(r.ret)}</td>
@@ -4242,6 +4416,7 @@ function drawShareCard(g, rec) {
 
 /* ---------- 事件 ---------- */
 function bindEvts() {
+  initJudgments();
   $('btnA').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('a'); });
   $('btnB').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('b'); });
   $('btnPosition').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('position'); });
@@ -4458,7 +4633,7 @@ function bindEvts() {
     }
     const isSpace = k === ' ' || k === 'Spacebar';
     if (isSpace && (tag === 'BUTTON' || e.target === chartHelpToggle)) return;
-    if ($('info').open || $('coachPanel').open || LOADING) return;
+    if ($('info').open || $('coachPanel').open || $('judgeDialog').open || LOADING) return;
     if (START.open) {
       if (k === 'Escape' && G.game) hideStart();
       else if (tag !== 'BUTTON' && (isSpace || k === 'Enter')) { e.preventDefault(); startGame(); }
