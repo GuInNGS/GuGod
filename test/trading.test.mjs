@@ -219,6 +219,7 @@ test('半仓加满后锁住当日新仓，跨日减半按 FIFO 分摊费用', ()
   gameAct(g, 'buy');
   const cost = g.buyCost;
   assert.equal(g.lots.length, 2);
+  assert.ok(takeAction(g, 'b')); // 跳过本次加仓目的，揭晓收盘
   assert.equal(orderOptions(g).a.shares, initial);
   assert.equal(gameSettle(g, true), null);
   assert.ok(gameAct(g, 'hold'));
@@ -227,6 +228,7 @@ test('半仓加满后锁住当日新仓，跨日减半按 FIFO 分摊费用', ()
   assert.ok(gameAct(g, 'sellHalf'));
   assert.equal(g.position, 'half');
   assert.equal(g.trades[0].entries[0].shares, initial);
+  assert.ok(takeAction(g, 'b'));
   assert.equal(positionAction(g), 'buy');
   assert.equal(canBail(g), false);
   assert.equal(sellableOn(g), g.shares);
@@ -514,11 +516,13 @@ test('按自然日和实际卖出份额分摊借款与利息，最终权益扣�
   gameAct(g,'buy');
   const second = g.lots[1].loan;
   const total = g.shares*10;
+  assert.ok(takeAction(g,'b'));
   gameAct(g,'hold');
   assert.ok(gameAct(g,'sellHalf'));
   const partial = g.trades[0];
   assert.ok(Math.abs(partial.interest-first*.06*4/365)<1e-7);
   assert.ok(Math.abs(engine.accountAt(g).loan-second)<1e-7);
+  assert.ok(takeAction(g,'b'));
   gameAct(g,'hold');
   gameAct(g,'sell');
   assert.ok(gameSettle(g,true));
@@ -766,6 +770,8 @@ test('第 30 日开盘续期不揭晓收盘，开盘加仓后收盘只可卖出�
   assert.notEqual(added,old);
   assert.equal(g.lots.at(-1).bPrice,8);
   assert.equal(g.judgments[0].phase,'open');
+  assert.equal(g.phase,'open');
+  assert.ok(takeAction(g,'b'));
   assert.equal(g.phase,'close');
   assert.equal(orderOptions(g).a.shares,old);
   assert.ok(takeAction(g,'a'));
@@ -799,6 +805,7 @@ test('第 30 和 60 日收盘续期均保留当日理由与成交价，只有主
       assert.equal(g.judgments.at(-1).phase,'close');
       assert.equal(g.judgments.at(-1).idx,i);
       assert.equal(g.judgments.at(-1).atClose,true);
+      if (g.pendingPurpose) assert.ok(takeAction(g,'a'));
       assert.equal(takeAction(g,'a'),false);
       assert.equal(g.eq.length,day);
     }
@@ -879,6 +886,7 @@ test('按成交时点去重，分批卖出不增加买点，同日开收盘分�
   assert.ok(gameAct(g,'hold'));
   assert.ok(gameAct(g,'sellHalf'));
   assert.equal(tradePins(g).filter(p=>p.buy).length,2);
+  assert.ok(takeAction(g,'b'));
   assert.ok(gameAct(g,'sell'));
   assert.ok(gameSettle(g,true));
   const rec = buildRecord(g), tape = buildReplay(rec);
@@ -976,6 +984,138 @@ test('训练与逐帧回放按同一时点估算，悬停只取历史，缩放�
 });
 const archive = g => JSON.parse(JSON.stringify(buildRecord(g)));
 
+test('首次建仓、未成交、全部清仓和结算平仓不询问调仓目的',()=>{
+  for (const kind of ['buyHalf','buy']) {
+    const g=game();
+    assert.ok(gameAct(g,kind));
+    assert.equal(g.pendingPurpose,null);
+    assert.equal(g.phase,'close');
+    assert.equal(gameAct(g,'sell'),false);
+    assert.equal(g.pendingPurpose,null);
+    assert.ok(takeAction(g,'b'));
+    if (kind==='buy') assert.ok(gameAct(g,'sell'));
+    assert.equal(g.pendingPurpose,null);
+    assert.ok(gameSettle(g,true));
+    assert.equal(g.pendingPurpose,null);
+    assert.equal(g.judgments.length,0);
+  }
+});
+
+test('两次调仓分别记录开盘、收盘目的，原判断与成交合并，存档恢复后仍可选择',()=>{
+  for (const [side,add,reduce] of [['a','更多利润','利润兑现'],['position','平摊成本','风险预知']]) {
+    let g=financed(1);
+    g.R.b[g.P+1][1]=8;
+    g.R.b[g.P+1][2]=9;
+    assert.ok(gameAct(g,'buyHalf'));
+    assert.ok(takeAction(g,'b'));
+    g.judgment={view:'看涨',tags:['低开'],text:'考虑增加仓位'};
+    assert.ok(takeAction(g,'position'));
+    assert.equal(g.pendingPurpose.shareChange,6300);
+    assert.equal(g.phase,'open');
+    assert.equal(engine.lastSeen(g),g.P);
+    assert.equal(engine.markPx(g),8);
+    assert.equal(g.shares,11200);
+    assert.equal(engine.recordPurpose(g,reduce),false);
+    assert.equal(gameAct(g,'sell'),false);
+    assert.equal(canBail(g),false);
+    g=JSON.parse(JSON.stringify(g));
+    const cash=g.cash;
+    assert.ok(takeAction(g,side));
+    assert.equal(g.phase,'close');
+    assert.equal(g.cash,cash);
+    assert.equal(g.shares,11200);
+    assert.equal(sellableOn(g),4900);
+    assert.equal(g.judgments.length,1);
+    assert.equal(g.judgments[0].text,'考虑增加仓位');
+    assert.equal(g.judgments[0].purpose,add);
+    assert.equal(engine.recordPurpose(g,add),false);
+    assert.ok(takeAction(g,'a')); // 卖出全部旧仓，仍保留当天新仓
+    assert.equal(g.pendingPurpose.shareChange,-4900);
+    g=JSON.parse(JSON.stringify(g));
+    assert.ok(takeAction(g,side));
+    assert.equal(g.phase,'close');
+    assert.equal(g.idx,g.P+1);
+    assert.equal(g.shares,6300);
+    assert.equal(g.trades.length,1);
+    assert.equal(g.judgments.length,2);
+    assert.equal(g.judgments[1].purpose,reduce);
+    assert.equal(g.judgments[1].atClose,true);
+    assert.equal(takeAction(g,'position'),false);
+    assert.ok(takeAction(g,'b'));
+    assert.ok(gameSettle(g,true));
+    const tape=buildReplay(archive(g));
+    assert.equal(tape.frames[2].judgment.purpose,add);
+    assert.equal(tape.frames[3].judgment.purpose,reduce);
+    assert.equal(tape.frames[3].order,undefined);
+    assert.equal(tape.frames[4].judgment,undefined);
+    assert.equal(engine.purposeSummary(tape.frames[2].judgment),'加仓 6,300 股 · '+add);
+    assert.equal(engine.purposeSummary(tape.frames[3].judgment),'减仓 4,900 股 · '+reduce);
+  }
+});
+
+test('跳过开盘减仓、收盘加仓目的只推进一次，记录与否不改变股数、费用、权益或 T+1',()=>{
+  function run(skip) {
+    const g=financed(3);
+    assert.ok(takeAction(g,'a'));
+    assert.ok(takeAction(g,'b'));
+    assert.ok(takeAction(g,'position'));
+    assert.ok(g.pendingPurpose.shareChange<0);
+    assert.ok(takeAction(g,skip?'b':'a'));
+    assert.equal(g.idx,g.P+1);
+    assert.equal(g.phase,'close');
+    assert.equal(g.pendingPurpose,null);
+    assert.ok(takeAction(g,'position'));
+    assert.ok(g.pendingPurpose.shareChange>0);
+    if (!skip) assert.ok(takeAction(g,'position'));
+    assert.ok(takeAction(g,'b'));
+    assert.equal(g.idx,g.P+2);
+    assert.equal(g.phase,'open');
+    assert.equal(g.pendingPurpose,null);
+    assert.equal(sellableOn(g),g.shares);
+    assert.ok(gameSettle(g,true));
+    return archive(g);
+  }
+  const skipped=run(true), recorded=run(false);
+  assert.equal(skipped.judgments.length,0);
+  assert.deepEqual(recorded.judgments.map(j=>j.purpose),['利润兑现','平摊成本']);
+  for (const key of ['trades','eq','interest','cash','equity','ret']) assert.deepEqual(skipped[key],recorded[key]);
+});
+
+test('阶段末开盘减仓可以跳过目的，保留原理由，续期后仍可按当日收盘价加仓',()=>{
+  const g=game(2);
+  gameAct(g,'buy');
+  takeAction(g,'b');
+  g.judgment={view:'看空',tags:[],text:'先减半'};
+  assert.ok(takeAction(g,'position'));
+  assert.equal(extendStage(g),false);
+  assert.ok(takeAction(g,'b'));
+  assert.equal(g.judgments.length,1);
+  assert.equal(g.judgments[0].text,'先减半');
+  assert.equal(g.judgments[0].purpose,undefined);
+  assert.ok(extendStage(g));
+  assert.ok(takeAction(g,'position'));
+  assert.ok(takeAction(g,'a'));
+  assert.equal(g.judgments[1].phase,'close');
+  assert.equal(g.judgments[1].purpose,'更多利润');
+});
+
+test('开盘加仓选择或跳过目的后才判断收盘风险，次日强平不会再提示调仓',()=>{
+  for(const side of ['a','b']){
+    const g=financed(20);
+    gameAct(g,'buyHalf');
+    takeAction(g,'b');
+    g.R.b[g.idx][2]=9;
+    assert.ok(takeAction(g,'position'));
+    assert.equal(g.marginCall,false);
+    assert.ok(takeAction(g,side));
+    assert.equal(g.marginCall,true);
+    assert.ok(takeAction(g,'b'));
+    assert.equal(g.forced,true);
+    assert.equal(g.done,true);
+    assert.equal(g.pendingPurpose,null);
+  }
+});
+
 test('只读回放兼容旧局收盘委托，买入标记和成交在次日开盘才出现', () => {
   const g = game();
   revealDay(g);
@@ -1017,9 +1157,11 @@ test('回放还原多批融资仓位、分摊利息及减半后平仓，买点�
   gameAct(g,'hold');
   gameAct(g,'buy');
   const full = g.shares;
+  assert.ok(takeAction(g,'b'));
   gameAct(g,'hold');
   gameAct(g,'sellHalf');
   const partial = engine.accountAt(g);
+  assert.ok(takeAction(g,'b'));
   gameAct(g,'hold');
   gameAct(g,'sell');
   gameSettle(g,true);
@@ -1191,6 +1333,7 @@ test('旧仓 4900 股、开盘加仓 6300 股，收盘可卖 4900 股或减半�
     assert.equal(old,4900);
     assert.equal(added,6300);
     assert.equal(g.lots[1].bPrice,8);
+    assert.ok(takeAction(g,'b'));
     assert.equal(g.phase,'close');
     const options = orderOptions(g);
     assert.equal(options.a.name,'卖出旧仓');
@@ -1237,6 +1380,7 @@ test('开盘减半只扣一次，收盘可卖其余股数，次日仅解锁新�
   assert.ok(takeAction(g,'position'));
   assert.equal(g.trades[0].shares,4900);
   assert.equal(sellableOn(g),5000);
+  assert.ok(takeAction(g,'b'));
   assert.equal(orderOptions(g).a.shares,5000);
   assert.ok(takeAction(g,'position'));
   const added = g.lots.at(-1).shares;
@@ -1260,6 +1404,7 @@ test('旧仓够减半时只扣旧批次，收盘卖出分摊融资和利息，�
   gameAct(g,'buy');
   const young = {...g.lots[1]}, qty = Math.floor(old/200)*100;
   assert.ok(qty < old);
+  assert.ok(takeAction(g,'b'));
   assert.equal(positionAction(g),'sellHalf');
   takeAction(g,'position');
   assert.equal(g.trades[0].shares,qty);
