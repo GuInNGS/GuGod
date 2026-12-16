@@ -14,15 +14,17 @@ npx wrangler@4.173.1 dev --local --config cloud/wrangler.jsonc --ip 127.0.0.1 --
 
 ## 发布
 
-使用 Cloudflare 官方登录页授权 Wrangler。首次创建数据库后，将控制台返回的 database_id 填入 cloud/wrangler.jsonc。该 ID 仅用于标识绑定。不要把任何令牌、玩家口令或本地 D1 文件加入 Git。
+正式站点 `https://guinngs.github.io/GuGod/` 使用 `https://gugod-saves.guinngs.workers.dev`，绑定 D1 的 `gugod-saves` 库。更新前用 `wrangler whoami` 和 `wrangler d1 list` 核对当前账户和 `cloud/wrangler.jsonc` 中的数据库 ID。同名数据库可能属于不同账户。不要把任何令牌、玩家口令或本地 D1 文件加入 Git。
+
+已有库只更新服务时执行 `wrangler deploy --config cloud/wrangler.jsonc`。在新账户首次部署时，先通过 Cloudflare 官方登录页授权 Wrangler，创建数据库，再将返回的 `database_id` 填入配置并初始化表。
 
 ```sh
-wrangler d1 create gugod-saves
+wrangler d1 create gugod-saves --location apac --no-update-config
 wrangler d1 execute gugod-saves --config cloud/wrangler.jsonc --remote --file cloud/schema.sql
 wrangler deploy --config cloud/wrangler.jsonc
 ```
 
-部署成功后将 Worker 的 HTTPS 地址填入 cloud-save.js 的生产 endpoint，保留本机分支。先用临时训练档完成创建、跨设备接续、冲突、换 Key 和退出验证，再更新 Pages。来源限制与项目站点一致，变更域名时还需更新身份卡链接。
+部署后核对 `cloud-save.js` 的生产地址，保留本机分支。先用临时训练档完成创建、跨设备接续、冲突、换 Key 和退出验证，再更新 Pages。变更游戏域名时，同步更新 `APP_ORIGIN`、前端来源判断和身份卡链接。
 
 ## 数据与故障处理
 

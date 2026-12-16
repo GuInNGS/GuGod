@@ -1,6 +1,7 @@
 /* GuGod 云端存档。浏览器本机档始终独立，只有主动连接才同步。 */
 const Cloud = (() => {
-  const endpoint = location.origin === 'http://127.0.0.1:8931' ? 'http://127.0.0.1:8787' : '';
+  const endpoint = location.origin === 'http://127.0.0.1:8931' ? 'http://127.0.0.1:8787'
+    : location.origin === 'https://guinngs.github.io' ? 'https://gugod-saves.guinngs.workers.dev' : '';
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const uuid = () => crypto.randomUUID();
   const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(28)), x => alphabet[x & 31]).join('');
