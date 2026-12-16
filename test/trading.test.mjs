@@ -9,6 +9,60 @@ vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], engine);
 const { createGame, gameAct, revealDay, canBuy, canSell, canBail, sellAt, gameSettle,
   extendStage, buildRecord, comparisonLines, positionAction, tradeEntries, takeAction, orderOptions } = engine;
 
+function resetFixture(cloud = false) {
+  const storage = new Map([
+    ['kline_account_v1', JSON.stringify({equity:123456,start:100000,rounds:2})],
+    ['kline_practice_records_v1', JSON.stringify([{rid:'a',marked:true},{rid:'b'}])],
+    ['kline_account_archive_v1', JSON.stringify([{equity:90000}])],
+  ]);
+  const writes = [];
+  const ctx = vm.createContext({
+    localStorage: {
+      getItem:k=>storage.get(k) ?? null, setItem:(k,v)=>storage.set(k,v), removeItem:k=>storage.delete(k),
+    },
+    Cloud: {
+      isActive:()=>cloud,
+      archive:a=>writes.push(['archive',a.equity]),
+      changed:({clearHistory})=>writes.push(['sync',clearHistory,ctx.loadAcc().equity,ctx.loadRecs().length]),
+    },
+  });
+  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],ctx);
+  vm.runInContext('G.game = {cash:123}; G.lastRec = loadRecs()[0]; REP.rec = G.lastRec',ctx);
+  return {storage,ctx,writes};
+}
+
+test('默认重置只归档权益，完整保留可导出的复盘和重点标记',()=>{
+  const {ctx,storage} = resetFixture();
+  const original = JSON.stringify(ctx.loadRecs());
+  ctx.resetProgress();
+  assert.equal(ctx.loadAcc().equity,100000);
+  assert.equal(ctx.loadAcc().rounds,0);
+  assert.equal(JSON.stringify(ctx.loadRecs()),original);
+  assert.equal(storage.get('kline_practice_records_v1'),original);
+  assert.deepEqual(JSON.parse(storage.get('kline_account_archive_v1')).map(a=>a.equity),[123456,90000]);
+});
+
+test('选择同时清空时重置内存、账户归档和 JSON 数据，后续只导出新局',()=>{
+  const {ctx,storage} = resetFixture();
+  ctx.resetProgress(true);
+  assert.equal(vm.runInContext('G.game === null && G.lastRec === null && REP.rec === null',ctx),true);
+  assert.equal(storage.get('kline_practice_records_v1'),'[]');
+  assert.equal(storage.has('kline_account_archive_v1'),false);
+  assert.equal(JSON.parse(storage.get('kline_account_v1')).rounds,0);
+  ctx.saveRecs([{rid:'c'},...ctx.loadRecs()]);
+  assert.deepEqual(JSON.parse(storage.get('kline_practice_records_v1')),[{rid:'c'}]);
+});
+
+test('云档按选择一次提交重置后的余额及复盘范围，独立本机账户不变',()=>{
+  for (const clear of [true,false]) {
+    const {ctx,storage,writes} = resetFixture(true);
+    const original = new Map(storage);
+    ctx.resetProgress(clear);
+    assert.deepEqual(storage,original);
+    assert.deepEqual(writes,clear ? [['sync',true,100000,0]] : [['archive',123456],['sync',false,100000,2]]);
+  }
+});
+
 function game(length = 6, cash = 100000) {
   const b = Array.from({ length: 10 }, (_, i) => [
     `2026-03-${String(i + 1).padStart(2, '0')}`, 10 + i, 10.5 + i,

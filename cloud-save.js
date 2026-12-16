@@ -138,7 +138,7 @@ const Cloud = (() => {
     warning = bad;
     draw();
   }
-  function changed() {
+  function changed({clearHistory = false} = {}) {
     if (!ready) return;
     if (!session) {
       try {
@@ -148,15 +148,17 @@ const Cloud = (() => {
       return;
     }
     const s = session;
-    s.state = snapshot(s.state.name,s.state.archive);
+    // Publish the new balance, empty archive and history in one revision.
+    s.state = snapshot(s.state.name,clearHistory ? [] : s.state.archive);
     const additions = loadRecs().filter(r=>!known.has(r.cloudId)).map(r=>[r.cloudId,r]);
     const present = new Set(s.state.history.map(m=>m.id));
     s.pending = [...s.pending.filter(id=>present.has(id)),...additions.map(([id])=>id)];
+    const removed = [...known].filter(id=>!present.has(id)).map(id=>recordKey(s,id));
     known = present;
     s.dirty = true;
     s.operation = uuid();
     draftSerial++;
-    persist(s,additions).catch(e=>note(explanation(e),true));
+    persist(s,additions,[],removed).catch(e=>note(explanation(e),true));
     if (s.conflict) { note('进度冲突，请选择存档',true); return; }
     note('待同步');
     schedule(550);
