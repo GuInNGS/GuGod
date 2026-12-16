@@ -198,6 +198,14 @@
   .rep-sec h3{font-size:12.5px;color:var(--muted);margin:0 0 6px;font-weight:600;display:flex;gap:8px;align-items:center}
   .rep-chart{background:#0b1119;border:1px solid var(--line);border-radius:10px;padding:6px}
   #repKline{height:340px}
+  .rep-sec .rep-k-head{flex-wrap:wrap}
+  #repPeriod{margin-left:auto;min-height:38px;padding:0 12px;border:1px solid #ad935f75;
+    border-radius:9px;background:#d4ad6010;color:var(--gold);font-size:12px}
+  #repPeriod:hover,#repPeriod[aria-expanded=true]{background:#d4ad6026;border-color:var(--gold)}
+  @media(max-width:560px){
+    .rep-k-head #repTag{order:1;flex-basis:100%}
+    #repPeriod{min-height:42px}
+  }
   #repEq{height:200px}
   .tbl-wrap{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px}
   .rep-foot{display:flex;align-items:center;gap:10px;margin-top:14px}
@@ -298,7 +306,7 @@
     .rep-acc{word-break:break-word}
     .rep-actions{gap:7px;flex:0 0 auto}
     .rep-actions .nx{padding:7px 10px;min-width:72px;min-height:44px;white-space:nowrap}
-    #repKline{height:300px}
+    #repKline{height:380px}
     #repEq{height:190px}
     .rep-foot{flex-wrap:wrap;gap:8px}
     .rep-foot .sp{flex:1 0 100%;margin-right:0}
@@ -1531,7 +1539,9 @@
     <div class="stats" id="repStats"></div>
 
     <div class="rep-sec">
-      <h3>K线 · 买卖点 <span class="tag" id="repTag">—</span></h3>
+      <h3 class="rep-k-head">K线 · 买卖点 <span class="tag" id="repTag">—</span>
+        <button type="button" class="picker" id="repPeriod" hidden>全部</button>
+      </h3>
       <div class="rep-chart"><canvas id="repKline"></canvas></div>
     </div>
 
@@ -2599,6 +2609,13 @@ function heldDaysOf(trades) {
 }
 
 function tradeEntries(trade) { return trade.entries || [trade]; }
+function salePhase(t, rec) {
+  if (t.sPhase) return t.sPhase;
+  // 旧版未存时点，只有结算日可能收盘卖出。开盘退出优先遵照存档。
+  const range = replayRange(rec);
+  return range && t.sIdx === range.P+range.days-1 && rec.exit?.phase !== 'open'
+    && t.sPrice === rec.round.b[t.sIdx][2] ? 'close' : 'open';
+}
 function fillLabel(date, phase) {
   return date + (phase === 'open' ? ' 开盘' : phase === 'close' ? ' 收盘' : '');
 }
@@ -2650,8 +2667,7 @@ function revealDay(g) {
 function extendStage(g) {
   if (g.done || g.idx !== g.lastIdx || g.phase !== 'close') return false;
   if (g.L >= g.maxL) return false;
-  const oldL = g.L;
-  g.L = Math.min(g.L + 30, g.maxL);
+  g.L = Math.min(g.L + STAGE_DAYS, g.maxL);
   g.lastIdx = g.P + g.L - 1;
   g.stage = (g.stage || 1) + 1;
   return nextOpen(g);
@@ -2811,7 +2827,8 @@ function buildRecord(g) {
     // 联网版的数据是现拉的，记录必须自带整段K线才能回看（只存玩过的部分，省空间）
     // 中途溜了的局存到数据尽头：复盘要看"走之后的完整走势"，断点由 exit 标记（用户1118二轮）
     round: {
-      c: R.c, n: R.n, L: R.L, M: g.cutIdx != null ? R.b.length - R.P : g.lastIdx + 1 - R.P, P: R.P, ix: R.ix,
+      c: R.c, n: R.n, P: g.P, ix: R.ix,
+      L: g.cutIdx != null ? R.L : g.L, M: g.cutIdx != null ? R.b.length - g.P : g.L,
       b: g.cutIdx != null ? R.b : R.b.slice(0, g.lastIdx + 1),
       is: g.cutIdx != null ? R.is : R.is.slice(0, g.lastIdx + 1),
     },
@@ -2846,9 +2863,7 @@ function buildReplay(rec) {
   const at = (i, phase) => frames[(i-P)*2 + (phase === 'close' ? 1 : 0)];
   for (const t of rec.trades || []) {
     for (const e of tradeEntries(t)) at(e.bIdx, e.bPhase || 'open')?.buys.push(e);
-    // 旧版没写成交时点。只有结算日可能用收盘价卖出，开盘退出优先遵照存档。
-    const closing = t.sIdx === last && rec.exit?.phase !== 'open' && t.sPrice === R.b[last][2];
-    at(t.sIdx, t.sPhase || (closing ? 'close' : 'open'))?.sales.push(t);
+    at(t.sIdx, salePhase(t,rec))?.sales.push(t);
   }
   const oldOrders = { '半仓买入':'buyHalf', '全仓买入':'buy', '加到满仓':'buy', '减仓一半':'sellHalf', '全部卖出':'sell' };
   for (const j of rec.judgments || []) {
@@ -2890,7 +2905,7 @@ function buildReplay(rec) {
       cash += sale.net;
       shares -= sale.shares;
     }
-    if (buys.length && (f.open || !frames[step-1].buys.length)) pins.push({ i:idx, buy:true, step });
+    if (buys.length) pins.push({ i:idx, buy:true, step });
     if (sales.length) pins.push({ i:idx, buy:false, step });
     const acc = accountAt({ R, cash, shares, lots, leverage }, idx, f.price);
     const saved = end ? rec.equity ?? rec.cash : !f.open ? rec.eq?.[idx-P] : null;
@@ -2993,45 +3008,84 @@ function drawSignalRail(ctx, rows, i0, idx, xC, top, h, right, hover) {
   ctx.restore();
 }
 
-// 买在 K 线下方，卖在上方。优先保留最近的完整标签，拥挤时退化为指向成交日的箭头。
+// 同一次买入可能分散在几笔卖出和剩余持仓中。每个决策时点只算一次，开盘、收盘分别计数。
+function tradePins(source) {
+  const pins = new Map();
+  function add(i, buy, phase = 'open') {
+    pins.set(`${i}:${buy}:${phase}`, { i, buy, phase });
+  }
+  for (const lot of source.lots || []) add(lot.bIdx, true, lot.bPhase);
+  for (const t of source.trades || []) {
+    for (const e of tradeEntries(t)) add(e.bIdx, true, e.bPhase);
+    add(t.sIdx, false, salePhase(t,source));
+  }
+  return [...pins.values()];
+}
+
+function pinBadges(marks, i0, idx) {
+  const badges = new Map();
+  for (const { i, buy } of marks) {
+    if (!Number.isInteger(i) || i < i0 || i > idx) continue;
+    const key = i * 2 + Number(buy);
+    if (!badges.has(key)) badges.set(key, { i, buy, count:0 });
+    badges.get(key).count++;
+  }
+  return [...badges.values()].sort((a,b) => b.count-a.count || b.i-a.i);
+}
+
+// 买在 K 线下方，卖在上方。优先标明同向多笔成交，拥挤时保留指向成交日的箭头。
 function drawTradePins(ctx, marks, xC, yP, bars, i0, idx, openI, pT, pB, right, bw) {
   ctx.save();
   ctx.setLineDash([]);
-  ctx.font = 'bold 11px "Microsoft YaHei",sans-serif';
+  const report = ctx.canvas.id === 'repKline', tight = report && bw < 9;
+  const h = tight ? 7 : 8;
+  ctx.font = `bold ${tight ? 10 : 11}px "Microsoft YaHei",sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const used = [];
-  for (const {i, buy} of marks.sort((a,b) => b.i-a.i)) {
-    if (i < i0 || i > idx) continue;
+  for (const {i, buy, count} of pinBadges(marks,i0,idx)) {
+    const text = (buy ? '买' : '卖') + (count > 1 ? '×'+count : '');
+    const half = count > 1 ? Math.ceil(ctx.measureText(text).width/2) + (tight ? 2 : 4) : tight ? 7.5 : 9.5;
     const x = xC(i), direction = buy ? 1 : -1;
     const y = yP(bars[i][i === openI ? 1 : buy ? 4 : 3]);
     const color = buy ? '#ff9786' : '#65e5b5';
-    const cx = clamp(x, 11, right-10);
-    // 让标签避开旁边的 K 线，箭尖仍精确指向对应交易日。
-    let edge = y;
-    const neighbors = Math.ceil(12 / bw);
-    for (let k = Math.max(i0,i-neighbors); k <= Math.min(idx,i+neighbors); k++) {
-      if (Math.abs(xC(k)-cx) > 10 + bw*.35) continue;
-      const ref = yP(bars[k][k === openI ? 1 : buy ? 4 : 3]);
-      edge = buy ? Math.max(edge,ref) : Math.min(edge,ref);
+    // 先沿垂直方向避让 K 线和已有标签。窄屏空间不足时小幅错开文字，箭尖始终留在成交日。
+    let cx, cy;
+    for (const offset of tight ? [0,-8,8,-16,16] : [0]) {
+      cx = clamp(x+offset, half+1, right-half-1);
+      let edge = y;
+      const neighbors = Math.ceil((half+Math.abs(cx-x)) / bw) + 1;
+      for (let k = Math.max(i0,i-neighbors); k <= Math.min(idx,i+neighbors); k++) {
+        if (Math.abs(xC(k)-cx) > half + bw*.35) continue;
+        const ref = yP(bars[k][k === openI ? 1 : buy ? 4 : 3]);
+        edge = buy ? Math.max(edge,ref) : Math.min(edge,ref);
+      }
+      const near = used.filter(p => Math.abs(cx-p.x) < half+p.half+2);
+      cy = edge + direction * (h+7);
+      for (const p of near.sort((a,b) => direction*(a.y-b.y))) {
+        if (Math.abs(cy-p.y) < 2*h+2) cy = p.y + direction*(2*h+2);
+      }
+      if (cy >= pT+h && cy <= pB-h) break;
+      cy = null;
     }
-    const cy = [15,35,55].map(d => edge + direction * d).find(candidate =>
-      candidate >= pT+8 && candidate <= pB-8 && !used.some(p => Math.abs(cx-p.x)<21 && Math.abs(candidate-p.y)<19));
     ctx.fillStyle = color;
     ctx.strokeStyle = '#071a17';
     ctx.lineWidth = 1;
     const w = Math.min(4, Math.max(1.7, bw * .45));
     ctx.beginPath();ctx.moveTo(x,y+direction);ctx.lineTo(x-w,y+direction*6);
     ctx.lineTo(x+w,y+direction*6);ctx.closePath();ctx.fill();ctx.stroke();
-    if (cy == null || (bw < 2 && used.length > 3)) continue;
-    used.push({x:cx,y:cy});
+    if (cy == null || (!report && bw < 2 && used.length > 3)) continue;
+    used.push({x:cx,y:cy,half,buy,color,text});
     ctx.strokeStyle = color;
     ctx.beginPath();ctx.moveTo(x,y+direction*5);ctx.lineTo(cx,cy);ctx.stroke();
-    rrPath(ctx,cx-9.5,cy-8,19,16,4.5);
+  }
+  for (const {x:cx,y:cy,half,buy,color,text} of used) {
+    ctx.strokeStyle = color;
+    rrPath(ctx,cx-half,cy-h,half*2,2*h,4);
     ctx.fillStyle = buy ? '#4c241e' : '#0d3b30';
     ctx.fill();ctx.stroke();
     ctx.fillStyle = buy ? '#ffdfce' : '#bcffe3';
-    ctx.fillText(buy ? '买' : '卖',cx,cy+.5);
+    ctx.fillText(text,cx,cy+.5);
   }
   ctx.restore();
 }
@@ -3107,9 +3161,10 @@ function renderKline(cv, view) {
     }
   }
   const compact = (cv.id === 'chart' || cv.id === 'replayChart') && W < 620;
-  const FUT = chips ? 2 : compact ? 6 : 8;
+  const smallReport = cv.id === 'repKline' && W < 620;
+  const FUT = chips || smallReport ? 2 : compact ? 6 : 8;
   const chipWidth = chips ? Math.round(Math.min(176,W*.20)) : 0;
-  const padL = compact ? 8 : 10, padR = (compact ? 54 : 64) + chipWidth;
+  const padL = compact ? 8 : 10, padR = (smallReport ? 48 : compact ? 54 : 64) + chipWidth;
   const axisX = W-padR+chipWidth+6;
   const padT = compact ? 12 : 8, padB = blind ? 7 : 20, gap = compact ? 8 : 10;
   const iw = W - padL - padR;
@@ -3117,8 +3172,8 @@ function renderKline(cv, view) {
   const VIEW_MAX = zoom === Infinity ? vis
     : zoom > 0 ? Math.min(vis, Math.max(20, Math.round(zoom)))
     : Math.min(vis, Math.max(100, Math.floor(iw / 3.2)));
-  const i0 = vis - VIEW_MAX;
-  const slots = VIEW_MAX + FUT;
+  const i0 = view.firstIdx ?? (vis - VIEW_MAX);
+  const slots = vis - i0 + FUT;
   const bw = iw / slots;
   const bodyW = Math.max(1, Math.min(13, bw * 0.68));
   const study = view.study || 'all';
@@ -3151,7 +3206,8 @@ function renderKline(cv, view) {
     maxM = Math.max(maxM, Math.abs(ind.dif[i] || 0), Math.abs(ind.dea[i] || 0), Math.abs(ind.macd[i] || 0));
   }
   if (!isFinite(lo) || !isFinite(hi)) { lo = 0; hi = 1; }
-  const space = (trades.length || pos || view.pins?.length) ? Math.min(.4, 27 / Math.max(30, ph-54)) : .07;
+  const dense = smallReport && bw < 9, margin = dense ? 44 : 27;
+  const space = (trades.length || pos || view.pins?.length) ? Math.min(dense ? .5 : .4, margin / Math.max(30, ph-2*margin)) : .07;
   const pad = (hi - lo) * space || (hi || 1) * 0.02;
   lo -= pad; hi += pad;
   const yP = p => pB - (p - lo) / (hi - lo) * ph;
@@ -3355,20 +3411,13 @@ function renderKline(cv, view) {
   }
 
   // 持仓中显示当前持仓的平均买价和每次实际买点。
-  const buyMarks = new Set();
-  const sellMarks = new Set();
   if (pos && pos.bIdx >= 0 && pos.bIdx <= idx) {
     const y0 = yP(pos.price);
     ctx.strokeStyle = 'rgba(239,68,68,.42)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(Math.max(xC(pos.bIdx), padL), y0); ctx.lineTo(xC(idx), y0); ctx.stroke();
     ctx.setLineDash([]);
-    for (const i of pos.buys) buyMarks.add(i);
   }
-  for (const t of trades) {
-    for (const e of tradeEntries(t)) if (e.bIdx <= idx) buyMarks.add(e.bIdx);
-    if (t.sIdx <= idx) sellMarks.add(t.sIdx);
-  }
-  const pins = view.pins ?? [...Array.from(buyMarks,i=>({i,buy:true})), ...Array.from(sellMarks,i=>({i,buy:false}))];
+  const pins = view.pins ?? tradePins({ trades, lots:pos?.lots });
   drawTradePins(ctx,pins,xC,yP,bars,i0,idx,openI,pT,pB,W-padR,bw);
   if (railHeight) drawSignalRail(ctx,view.signals,i0,openOnly ? idx-1 : idx,xC,pB+2,railHeight-2,W-padR,hover);
   if (chips) drawChips(ctx,chips,W-padR+2,W-padR+chipWidth,pT,pB,yP);
@@ -3403,11 +3452,9 @@ function renderKline(cv, view) {
   }
 }
 
-/** 报告图专用：交易日太多时把日线聚合成周线，防止K线挤成一团。
- *  聚合到 R.b 末尾（中途溜了的局 b 存到数据尽头，后视段也进周线）；
- *  返回周线 R + 买卖点索引映射（成交日 → 所属周）+ 断点映射。 */
-function toWeekly(R, trades, cutIdx) {
-  const wb = [];                 // 周K：[周首日,开,收,高,低,量Σ,额Σ,换手Σ]
+// 仅聚合已截到结算日的行情。先按日和成交时点去重，再映射到周，保留同周的成交次数。
+function toWeekly(R, pins) {
+  const wb = [];                 // 周K：[周内最后交易日,开,收,高,低,量Σ,额Σ,换手Σ]
   const wkIdx = [];              // 每根日K → 周下标
   let cur = null;
   for (let i = 0; i < R.b.length; i++) {
@@ -3415,18 +3462,43 @@ function toWeekly(R, trades, cutIdx) {
     const wk = Math.floor((Date.parse(bar[0] + 'T00:00:00Z') - 4 * 864e5) / 6048e5);   // 周一分周
     if (wk !== cur) { cur = wk; wb.push([bar[0], bar[1], bar[2], bar[3], bar[4], 0, 0, 0]); }
     const w = wb[wb.length - 1];
+    w[0] = bar[0];
     w[2] = bar[2]; w[3] = Math.max(w[3], bar[3]); w[4] = Math.min(w[4], bar[4]);
     w[5] += bar[5] || 0; w[6] += bar[6] || 0; w[7] += bar[7] || 0;
     wkIdx.push(wb.length - 1);
   }
-  const R2 = { c: R.c, n: R.n, L: R.L, M: R.M, P: wkIdx[R.P] != null ? wkIdx[R.P] : 0, ix: R.ix, b: wb };
-  return {
-    R: R2, cutI: cutIdx != null ? (wkIdx[cutIdx] != null ? wkIdx[cutIdx] : null) : null,
-    trades: trades.map(t => ({
-      ...t, bIdx: wkIdx[t.bIdx], sIdx: wkIdx[t.sIdx],
-      entries: t.entries?.map(e => ({ ...e, bIdx: wkIdx[e.bIdx] })),
-    })),
+  return { R:{ ...R, P:wkIdx[R.P] ?? 0, b:wb }, pins:pins.map(m => ({ ...m, i:wkIdx[m.i] })) };
+}
+
+function reportExitZoom(g) {
+  return ZOOM_STEPS.findIndex(z => z >= g.lastIdx - g.P + 18);
+}
+
+function reportChartView(g, rec, width, stage = 0, zi = null) {
+  // 实时对局的 R.b 含以后可续练的行情，旧档的 round.L 仍可能是最初的 30 日。
+  // 保留开局前的指标预热数据及原始成交下标，仅提前退出时允许查看后续走势。
+  const { P, lastIdx:last } = g, days = last - P + 1;
+  const source = rec?.round || g.R;
+  const exit = rec?.exit || g.exit;
+  const { c, n, ix, b } = source;
+  const R = { c, n, ix, P, L:days, b:exit ? b : b.slice(0,last+1) };
+  const pins = tradePins(rec || g).filter(m => m.i >= P && m.i <= last);
+  const daily = { R, pins, blind:false, signals:rec?.signals, idx:last };
+  if (stage) {
+    const firstIdx = P + (stage-1) * STAGE_DAYS;
+    const idx = Math.min(last,firstIdx+STAGE_DAYS-1);
+    return { ...daily, firstIdx, idx, pins:pins.filter(m => m.i >= firstIdx && m.i <= idx) };
+  }
+  if (exit) return {
+    ...daily, cutI:last, idx:Math.min(last+12,b.length-1), zoom:ZOOM_STEPS[zi ?? reportExitZoom(g)],
   };
+  // 优先收起开局前的日线。三阶段以内即使在手机上也保留每日的买卖点。
+  const capacity = Math.floor((Math.max(280,width)-74)/3.2)-8;
+  if (days > 3 * STAGE_DAYS && days > capacity) {
+    const weekly = toWeekly(R,pins);
+    return { ...weekly, weekly:true, blind:false, idx:weekly.R.b.length-1, firstIdx:0 };
+  }
+  return { ...daily, firstIdx:Math.max(0,last+1-Math.max(days+5,capacity)) };
 }
 
 // 新局从首日开盘起算，旧记录沿用首日收盘。退出点直接用结算值，后视段再恢复收盘走势。
@@ -3653,6 +3725,7 @@ function fxFrame(t) {
 
 /* ---------------- 版本日志与开局设置 ---------------- */
 const RELEASES = [
+  ['2.6.1', '分段复盘', '2026-12-17', '修复续期结算图混入后续行情的问题。多阶段对局可切换每 30 日的日线，开盘、收盘同向成交显示次数，分批卖出不重复计算买点。'],
   ['2.6.0', '筹码分布', '2026-12-16', '训练与回放新增筹码估算。查看主峰、平均成本、获利占比与 90% 成本区间，支持沿 K 线回看历史分布。开盘沿用昨收分布，收盘后才计入当天量价。'],
   ['2.5.1', '重新出发', '2026-12-16', '重置账户时可保留历史或连同复盘、统计和账户归档一起清空，支持先导出 JSON。选股条件、回放选局和倍速改用自定义菜单，手机上可展开查看详情。'],
   ['2.5.0', '云端足迹', '2026-12-16', '新增可选云存档和身份卡。用 Key 跨设备恢复训练账户、未完成对局和历史回放。支持迁移本机记录、断网补传及冲突备份。'],
@@ -3753,7 +3826,7 @@ function drawChoice(canvas, id, active) {
   ctx.stroke(new Path2D(icons[id]));
 }
 
-// 三处选择器共用一份菜单。在回放对话框内打开时，菜单仍处于最上层。
+// 各处选择器共用一份菜单。在回放对话框内打开时，菜单仍处于最上层。
 function showPickerValue(button, title, item) {
   button.value = item.value;
   const text = document.createElement('span');
@@ -3822,7 +3895,7 @@ function positionPicker() {
   const below = innerHeight - rect.bottom - 20, above = rect.top - 20;
   const up = below < menu.offsetHeight && above > below;
   menu.style.maxHeight = Math.max(0,up ? above : below) + 'px';
-  const left = menu.dataset.for === 'replaySpeed' ? rect.right - menu.offsetWidth : rect.left;
+  const left = ['replaySpeed','repPeriod'].includes(menu.dataset.for) ? rect.right - menu.offsetWidth : rect.left;
   menu.style.left = clamp(left,12,innerWidth - menu.offsetWidth - 12) + 'px';
   menu.style.top = (up ? rect.top - menu.offsetHeight - 8 : rect.bottom + 8) + 'px';
 }
@@ -4096,7 +4169,7 @@ function chartView(g, extra) {
   return Object.assign({
     R: g.R, idx: g.idx, trades: g.trades, hover: G.hover, blind: true, zoom: ZOOM_STEPS[G.zi != null ? G.zi : zoomDefaultIndex()],
     pos: g.shares > 0 ? {
-      bIdx: g.lots[g.lots.length - 1].bIdx, price: g.buyPrice, buys: g.lots.map(lot => lot.bIdx),
+      bIdx: g.lots[g.lots.length - 1].bIdx, price: g.buyPrice, lots: g.lots,
     } : null,
     iK: g.R.iK || null,
     study: activeStudy(), signals: selectedBots.length ? g.signals : null,
@@ -4871,14 +4944,24 @@ function openReport(g, rec, fromHist) {
     { k: '个股vs大盘', v: (r.bhExcess >= 0 ? '+' : '') + pctS(r.bhExcess), c: cls(r.bhExcess), s: '个股持有 − 基准', only: true },
     { k: '最大盈利', v: (maxG >= 0 ? '+' : '') + pctS(maxG), c: cls(maxG), s: '期间最高权益' },
     { k: '最大回撤', v: pctS(mddNow), c: cls(mddNow), s: '期间最深回撤' },
-    { k: '交易 / 胜率', v: `${r.n != null ? r.n : trades.length} 笔`, c: '', s: `胜率 ${pctS(r.winRate != null ? r.winRate : (rec ? rec.winRate : 0), 1)}` },
+    { k: '卖出 / 胜率', v: `${r.n != null ? r.n : trades.length} 笔`, c: '', s: `胜率 ${pctS(r.winRate != null ? r.winRate : (rec ? rec.winRate : 0), 1)}` },
   ].filter(x => full || !x.only);
   // 自适应列数：桌面8卡一行，手机自动换行（不再按卡片数硬铺）
   $('repStats').style.gridTemplateColumns = 'repeat(auto-fit,minmax(min(110px,100%),1fr))';
   $('repStats').innerHTML = cards.map(x =>
     `<div class="stat"><div class="k">${x.k}</div><div class="v ${x.c}">${x.v}</div><div class="s">${x.s}</div></div>`).join('');
 
-  $('repTag').textContent = `${lenNow} 日 · 佣金万3+印花税万5` + (full ? ` · 基准 ${R.ix}` : '');
+  Object.assign(REP, { full, stage:0, zi:exitNow ? reportExitZoom(g) : null });
+  const periods = [{ value:'0', label:`全部 ${lenNow} 日` }];
+  for (let start = g.P; start <= g.lastIdx; start += STAGE_DAYS) {
+    const end = Math.min(start+STAGE_DAYS-1,g.lastIdx);
+    periods.push({ value:String(periods.length), label:`第 ${periods.length} 阶段`, detail:`${R.b[start][0]} → ${R.b[end][0]}` });
+  }
+  $('repPeriod').hidden = periods.length <= 2;
+  if (periods.length > 2) bindPicker('repPeriod','查看 K 线阶段',periods,'0',value => {
+    REP.stage = Number(value);
+    paintRep();
+  });
   $('repEqTag').textContent = (full ? `策略 / 个股持有 / 基准·${R.ix}` : '策略 / 个股持有') + '（起点=100）'
     + (exitNow ? ' · 暗线为退出后的走势' : '');
   renderJudgments(g, rec?.judgments);
@@ -4916,38 +4999,18 @@ function openReport(g, rec, fromHist) {
 
   $('report').classList.remove('hidden');
   document.body.classList.add('noscroll');
-  requestAnimationFrame(() => {
-    // 报告K线：太挤（每根不足~3.2px）就切周线，手机小屏会自动切。
-    // 溜了的局例外（用户1119）：b 存了完整后视、切周线会把玩过的段缩成几根周线——
-    // 默认聚焦参与段（日线、退出点锚定右端），滚轮缩放看全貌
-    const cv = $('repKline');
-    const iwR = Math.max(280, cv.getBoundingClientRect().width) - 74;
-    const cutIdx = exitNow ? g.P + exitNow.day - 1 : null;   // 溜了断点（后视段变暗的起点）
-    let Rv = R, tv = trades, cutV = cutIdx, weekly = false;
-    if (!cutIdx && R.b.length + 8 > Math.floor(iwR / 3.2)) {
-      const w = toWeekly(R, trades, cutIdx); Rv = w.R; tv = w.trades; cutV = w.cutI; weekly = true;
-    }
-    if (weekly) $('repTag').textContent += ' · 周线';
-    if (cutIdx && !weekly) {
-      const need = cutIdx - R.P + 18;                        // 参与段 + 退出点后一点后视
-      let zi = ZOOM_STEPS.findIndex(z => z >= need);
-      if (zi < 0) zi = ZOOM_STEPS.length - 1;
-      Object.assign(REP, { zi, anchor: Math.min(cutIdx + 12, Rv.b.length - 1) });
-    } else {
-      Object.assign(REP, { zi: null, anchor: null });
-    }
-    Object.assign(REP, { Rv, tv, cutV, g, rec, full });
-    paintRep();
-  });
+  requestAnimationFrame(paintRep);
 }
-/** 报告K线重画（滚轮缩放用）：视图状态都在 REP 里 */
+
 function paintRep() {
-  if (!REP.Rv) return;
-  const z = REP.zi != null ? ZOOM_STEPS[REP.zi] : 0;
-  const idx = REP.anchor != null ? Math.min(REP.anchor, REP.Rv.b.length - 1) : REP.Rv.b.length - 1;
-  const signals = REP.Rv === REP.g.R ? REP.rec?.signals : null;
-  renderKline($('repKline'), { R: REP.Rv, idx, trades: REP.tv, hover:-1, blind:false, cutI:REP.cutV, zoom:z, signals:signals?.length ? signals : null });
-  renderEquity($('repEq'), REP.g, REP.rec, REP.full);
+  if (!REP.g) return;
+  const {g,rec,stage,zi,full} = REP, cv = $('repKline');
+  const view = reportChartView(g,rec,cv.getBoundingClientRect().width,stage,zi);
+  const buys = view.pins.filter(m => m.buy).length;
+  $('repTag').textContent = `${view.weekly ? '周线' : '日线'} · 买 ${buys} 次 / 卖 ${view.pins.length-buys} 次 · 佣金万3+印花税万5`
+    + (full ? ` · 基准 ${g.R.ix}` : '');
+  renderKline(cv,view);
+  renderEquity($('repEq'), g, rec, full);
 }
 function hideReport() {
   $('report').classList.add('hidden');
@@ -5517,16 +5580,14 @@ function bindEvts() {
   // 报告K线：滚轮缩放（溜了局默认聚焦参与段），双击回到默认视图
   const rc = $('repKline');
   rc.addEventListener('wheel', (e) => {
-    if (!REP.Rv || REP.zi == null) return;             // 周线/全量自适应的报告不缩放
+    if (REP.zi == null || REP.stage) return;
     e.preventDefault();
     REP.zi = clamp(REP.zi + (e.deltaY < 0 ? -1 : 1), 0, ZOOM_STEPS.length - 1);
     paintRep();
   }, { passive: false });
   rc.addEventListener('dblclick', () => {
-    if (!REP.Rv || REP.anchor == null) return;
-    const need = REP.cutV - REP.Rv.P + 18;             // 复位=重新聚焦参与段
-    const zi = ZOOM_STEPS.findIndex(z => z >= need);
-    REP.zi = zi < 0 ? ZOOM_STEPS.length - 1 : zi;
+    if (REP.zi == null || REP.stage) return;
+    REP.zi = reportExitZoom(REP.g);
     paintRep();
   });
   // 触摸看盘只更新行情和图形，不重建交易区，也不重复播报成交。

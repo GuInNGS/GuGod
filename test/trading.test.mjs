@@ -708,6 +708,98 @@ test('买不起时保留草稿，次日强平也不会改变前日的判断', ()
 });
 
 const { buildReplay, replayView, replayJump, replayActions } = engine;
+const { reportChartView, tradePins, pinBadges } = engine;
+
+// 预热 60 日，首局 30 日，行情还可以向后延续。只用虚构量价和订单。
+function reportGame(days = 90, available = 347) {
+  const b = [];
+  for (let t = Date.UTC(2017,1,10); b.length < 60+available; t += 864e5) {
+    const dt = new Date(t), date = dt.toISOString().slice(0,10);
+    if ([0,6].includes(dt.getUTCDay()) || ['2017-05-29','2017-05-30'].includes(date)) continue;
+    b.push([date,10,10.2,10.6,9.8,100]);
+  }
+  const g = createGame({ c:'test', P:60, L:30, b, is:b.map(()=>3000) });
+  for (let day=1; day<=days; day++) {
+    const action = [1,29,59,67].includes(day) ? 'buy' : [4,31,61,90].includes(day) ? 'sell' : 'wait';
+    assert.ok(gameAct(g,action));
+    if (day < days) assert.ok(day%30 === 0 ? extendStage(g) : engine.nextOpen(g));
+  }
+  assert.ok(gameSettle(g,days < g.L));
+  return g;
+}
+
+test('续至 90 日后，现场结算和旧档在桌面及手机均显示整局日线，后续行情不参与绘图',()=>{
+  const g = reportGame(), r = buildRecord(g);
+  assert.equal(g.stage,3);
+  assert.equal(g.R.L,30);
+  assert.equal(r.round.L,90);
+  assert.equal(r.start,'2017-05-05');
+  assert.equal(r.end,'2017-09-11');
+  const old = { ...r, round:{...r.round,L:30} };
+  const history = { R:old.round, P:60, lastIdx:149, L:old.len };
+  for (const width of [272,342,1194]) {
+    for (const v of [reportChartView(g,r,width),reportChartView(g,null,width),reportChartView(history,old,width)]) {
+      assert.ok(!v.weekly && v.firstIdx <= 60);
+      assert.equal(v.idx,149);
+      assert.equal(v.R.b.length,150);
+      assert.equal(v.R.b[v.idx][0],r.end);
+      assert.deepEqual(Array.from(v.pins,m=>m.i),[60,63,88,90,118,120,126,149]);
+    }
+  }
+  assert.equal(g.R.b.length,407);
+  assert.equal(old.round.L,30);
+});
+
+test('跨阶段持仓的买卖点分别留在成交阶段，最后一段不足 30 日时不越界',()=>{
+  const g = reportGame(93,93), rec = buildRecord(g);
+  const expected = [[60,63,88],[90,118],[120,126,149],[]];
+  for (let n=1; n<=4; n++) {
+    const view = reportChartView(g,rec,300,n);
+    assert.equal(view.firstIdx,60+(n-1)*30);
+    assert.equal(view.idx,n===4 ? 152 : 59+n*30);
+    assert.deepEqual(Array.from(view.pins,p=>p.i),expected[n-1]);
+  }
+});
+
+test('按成交时点去重，分批卖出不增加买点，同日开收盘分开计数，回放不提前显示',()=>{
+  const g = game();
+  assert.ok(gameAct(g,'buyHalf'));
+  assert.ok(gameAct(g,'buy'));
+  assert.ok(gameAct(g,'hold'));
+  assert.ok(gameAct(g,'sellHalf'));
+  assert.equal(tradePins(g).filter(p=>p.buy).length,2);
+  assert.ok(gameAct(g,'sell'));
+  assert.ok(gameSettle(g,true));
+  const rec = buildRecord(g), tape = buildReplay(rec);
+  const v = reportChartView(g,rec,390);
+  assert.deepEqual(Array.from(v.pins,p=>p.phase).sort(),['close','close','open','open']);
+  assert.deepEqual(Array.from(pinBadges(v.pins,0,v.idx),p=>[p.i,p.buy,p.count]),
+    [[g.P+1,false,2],[g.P,true,2]]);
+  for (let i=0; i<4; i++) assert.equal(replayView(tape,i).pins.length,i+1);
+});
+
+test('超长局先按结算日截断再聚合周线，阶段图仍按日定位',()=>{
+  const g = reportGame(120), rec = buildRecord(g);
+  g.R.b[g.lastIdx+1][3] = 9999;
+  const w = reportChartView(g,null,320);
+  assert.ok(w.weekly);
+  assert.equal(w.R.b.at(-1)[0],rec.end);
+  assert.equal(w.R.b.at(-1)[3],10.6);
+  assert.equal(w.pins.length,8);
+  assert.equal(pinBadges(w.pins,0,w.idx).reduce((sum,p)=>sum+p.count,0),8);
+  const stage = reportChartView(g,rec,320,3);
+  assert.ok(!stage.weekly);
+  assert.equal(stage.idx,149);
+});
+
+test('延续后提前退出仍保留暗线后视，按阶段看日线只包含实际参与部分',()=>{
+  const g = reportGame(43), r = buildRecord(g);
+  const v = reportChartView(g,r,320);
+  assert.equal(v.cutI,g.lastIdx);
+  assert.equal(v.idx,g.lastIdx+12);
+  assert.equal(v.R.b.length,407);
+  assert.equal(reportChartView(g,r,320,2).idx,g.lastIdx);
+});
 
 const { chipProfile, chipsForView, chipSummary } = engine;
 const flatDay = (price,vol = 100) => ['day',price,price,price,price,vol];
@@ -849,6 +941,7 @@ test('回放按实际成交相位标记买卖，收盘结算不在开盘泄露�
     delete rec.signals;
     rec.round.b[g.P+1][exitAtOpen ? 2 : 1] = 11;
     assert.equal(buildReplay(rec).frames[2].sales.length,Number(exitAtOpen));
+    assert.equal(tradePins(rec).find(p=>!p.buy).phase,exitAtOpen ? 'open' : 'close');
   }
 });
 
