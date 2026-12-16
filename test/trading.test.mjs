@@ -708,6 +708,69 @@ test('买不起时保留草稿，次日强平也不会改变前日的判断', ()
 });
 
 const { buildReplay, replayView, replayJump, replayActions } = engine;
+
+const { chipProfile, chipsForView, chipSummary } = engine;
+const flatDay = (price,vol = 100) => ['day',price,price,price,price,vol];
+const near = (a,b,tol=1e-7) => assert.ok(Math.abs(a-b)<tol, `${a} ≠ ${b}`);
+
+test('开盘只能读取开盘价和已完成日线，分布沿用昨收，按今日开盘价计算获利比例',()=>{
+  const past = [['d',10,10,12,8,500],flatDay(12)];
+  const hidden = new Proxy([null,13],{get(row,key) {
+    if (key !== '1') throw Error('开盘不应读取当前行的字段 '+String(key));
+    return row[key];
+  }});
+  const bars = [...past,hidden];
+  Object.defineProperty(bars,3,{get(){throw Error('不应读取明天的行情')}});
+  const open = chipProfile(bars,2,true);
+  const close = chipProfile(past,1,false);
+  assert.deepEqual(open.bins,close.bins);
+  assert.equal(open.mean,close.mean);
+  assert.equal(open.profit,1);
+  assert.ok(close.profit<1);
+  assert.equal(chipProfile([...past,flatDay(7)],2,true).loss,1);
+});
+
+test('量价分布归一化，90% 区间、平均成本、主峰和获利比例与对称三角形相符',()=>{
+  const d = chipProfile([['d',10,10,12,8,1000]],0,false);
+  near(d.bins.reduce((sum,b)=>sum+b.mass,0),1);
+  near(d.mean,10); near(d.profit,.5); near(d.loss,.5);
+  near(d.p05,8+Math.sqrt(.4)); near(d.p95,12-Math.sqrt(.4));
+  near(d.concentration,(d.p95-d.p05)/20);
+  near(d.bins[d.peak].price,10,d.step);
+  assert.ok(d.bins.every(b=>b.mass>=0));
+  assert.match(chipSummary(d,false,10),/¥10.00/);
+  assert.doesNotMatch(chipSummary(d,true,10),/¥/);
+});
+
+test('筹码使用 60 日窗口，20 日前同量权重减半，缺量不伪造筹码',()=>{
+  const empty = Array.from({length:19},()=>flatDay(9,0));
+  const d = chipProfile([flatDay(6),...empty,flatDay(12)],20,false);
+  near(d.mean,10); near(d.profit,1/3); near(d.loss,0);
+  assert.equal(d.bins[d.peak].price,12);
+  const bars = [flatDay(30,1e10),...Array.from({length:60},()=>flatDay(9))];
+  const now = chipProfile(bars,60,false);
+  assert.equal(now.days,60); near(now.mean,9); near(now.concentration,0);
+  assert.equal(now.profit+now.loss,0);
+  assert.equal(now.bins.length,1);
+  assert.equal(chipProfile(empty,3,false),null);
+  assert.equal(chipProfile(bars,0,true),null);
+  assert.equal(chipProfile([['old',10,11]],0,false),null);
+});
+
+test('训练与逐帧回放按同一时点估算，悬停只取历史，缩放不改变筹码且不写入存档',()=>{
+  const R = {b:[flatDay(8),flatDay(10),['d',11,13,14,10,500],flatDay(99,1e8)]};
+  const before = JSON.stringify(R);
+  const tape = {R,frames:[{idx:2,open:true},{idx:2,open:false}],pins:[],rec:{}};
+  const open = chipsForView(replayView(tape,0,20,'chips'));
+  assert.equal(open.days,2);
+  assert.deepEqual(chipsForView({R,idx:2,openOnly:true,zoom:90}),open);
+  assert.deepEqual(chipsForView({R,idx:2,hover:1,openOnly:true}),chipProfile(R.b,1,false));
+  const close = chipsForView(replayView(tape,1,60,'chips'));
+  assert.equal(close.days,3); assert.ok(close.mean>open.mean);
+  assert.deepEqual(chipsForView({R,idx:2,openOnly:false}),close);
+  assert.equal(close.high,14);
+  assert.equal(JSON.stringify(R),before);
+});
 const archive = g => JSON.parse(JSON.stringify(buildRecord(g)));
 
 test('只读回放兼容旧局收盘委托，买入标记和成交在次日开盘才出现', () => {

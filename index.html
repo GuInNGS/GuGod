@@ -906,7 +906,7 @@
   #replay{width:min(1100px,96vw);height:min(716px,94vh);height:min(716px,94dvh);max-width:none;max-height:none;
     padding:0;overflow:hidden;border-radius:21px;border:1px solid #42574d;color:var(--txt);background:#0a1b18;
     box-shadow:0 25px 85px #0009;font-variant-numeric:tabular-nums;--in:22px}
-  #replay[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+  #replay[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
   #replay::backdrop{background:#010a09cb;backdrop-filter:blur(7px)}
   #replay button{font:inherit;cursor:pointer;color:inherit;background:transparent;border:1px solid transparent;
     min-height:42px;touch-action:manipulation;border-radius:10px}
@@ -921,7 +921,7 @@
   #replayPick{width:min(60%,470px)}
   #replay #replayClose{font-size:26px;color:var(--muted);margin-left:auto;min-width:42px;padding:0}
   .rp-body{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,30%);overflow:hidden}
-  .rp-market,.rp-aside{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+  .rp-market,.rp-aside{min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
   .rp-quote,.rp-tools{padding:0 var(--in);gap:12px}
   .rp-quote{height:60px;white-space:nowrap;border-bottom:1px solid var(--line)}
   #replayDay{color:#f2dab0;font-size:15px}
@@ -1123,6 +1123,48 @@
   #resetExport{color:var(--gold);min-height:42px;font-size:12px;text-decoration:underline;text-underline-offset:4px}
   #ask:has(#resetHistory:not([hidden])) #askGo{background:linear-gradient(110deg,#f8dfa7,#dfb46f);border-color:#f6db9f;color:#241e14}
   #ask:has(#resetHistory:not([hidden]) #resetClear:checked) #askGo{background:linear-gradient(110deg,#ffb09a,#ef947d);border-color:#ffbaa9;color:#341812}
+  /* 筹码与价格线共用图表，统计栏不挤占下单区。 */
+  .chip-summary{position:absolute;inset:auto 0 0;pointer-events:none;padding:8px 16px 9px;
+    border-top:1px solid #365049;background:linear-gradient(110deg,#142e27,#0d211c);
+    font-size:12px;line-height:1.35;color:#a8bfb5;font-variant-numeric:tabular-nums}
+  .chip-caption,.chip-metrics{display:flex;align-items:center;gap:12px}
+  .chip-caption{flex-wrap:wrap;row-gap:1px}
+  .chip-caption strong{font-weight:550;color:#e9d19d;margin-right:auto}
+  .chip-caption span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:2px;background:currentColor;margin-right:5px}
+  .chip-caption span:nth-child(2){color:#ff958a}
+  .chip-caption span:nth-child(3){color:#70dbb1}
+  .chip-metrics{margin-top:6px;justify-content:space-between}
+  .chip-metrics b{display:block;font-size:15px;color:var(--txt);font-weight:600;white-space:nowrap}
+  .chip-metrics div:nth-child(2) b{color:#ffda86}
+  .chip-empty{display:block;text-align:center}
+  #replay #replayChips{font-size:13px;border-color:var(--line2);flex:none;color:#c9d9d0}
+  #replayMode{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #replay #replayChips[aria-pressed=true]{color:#f3d6a2;background:#423c29;border-color:#c7a26985}
+  @media(max-width:1100px){
+    .studies button{padding-inline:8px}
+  }
+  @media(max-width:860px),(max-width:960px) and (max-height:510px){
+    .studies button{padding-inline:2px;min-width:0}
+    .studies{display:grid;grid-template-columns:1fr 1.15fr 1.1fr 1fr 1fr;max-width:380px}
+    .chip-summary{padding:5px 9px 6px;font-size:11px}
+    .chip-caption,.chip-metrics{column-gap:6px}
+    .chip-metrics{margin-top:4px}
+    .chip-metrics b{font-size:12px}
+  }
+  @media(max-width:370px){
+    .zoomer button{width:34px}
+    .zoomer span{min-width:17px}
+    .studies button{font-size:11px;padding-inline:0}
+    .chip-summary{font-size:10px;padding-inline:5px}
+    .chip-metrics b{font-size:11px}
+    .rp-head{gap:4px}
+    #replay #replayChips{padding:0 7px}
+    .rp-quote{gap:4px}
+    #replay .rp-transport button:not(#replayPlay){min-width:34px;padding:0 3px}
+  }
+  .chip-summary.short{padding-block:3px}
+  .chip-summary.short .chip-metrics{margin-top:1px}
+  .chip-summary.short .chip-metrics b{font-size:11px}
 </style>
 </head>
 <body>
@@ -1169,6 +1211,7 @@
             </div>
             <p>开盘和收盘各可交易一次。买卖按当前时点价格立即模拟成交。点「看收盘」或「下一日开盘」只推进行情。</p>
             <p>卖出以今日可卖股数为准，减半按可卖量的一半向下取整到百股。今天买的股票明天才能卖。阶段最后一天只可卖出旧仓。</p>
+            <p>筹码为近 60 个交易日的量价估算。红色为获利，绿色为套牢，灰色为平价，金色虚线为平均成本。开盘使用昨收分布和今日开盘价。</p>
             <p>下方可切换副图。<span class="mouse-tip">滚轮缩放 · 双击复位</span><span class="touch-tip">双指缩放</span></p>
             <p class="keyboard-tip"><kbd>← / A</kbd> 买卖　<kbd>↑ / W</kbd> 调仓　<kbd>→ / D</kbd> 推进行情</p>
           </div>
@@ -1182,11 +1225,14 @@
         <div id="qIdxLine" class="quote-index"><span>上证</span><b id="qIdx">—</b></div>
         <div class="averages" aria-label="均线图例"><span>MA5</span><span>MA10</span><span>MA20</span></div>
       </div>
-      <div class="canvas-wrap"><canvas id="chart" aria-label="个股日K线和所选副图"></canvas></div>
+      <div class="canvas-wrap"><canvas id="chart" aria-label="个股日K线和所选副图"></canvas>
+        <div class="chip-summary" id="chartChips" hidden></div>
+      </div>
       <div class="chart-tools">
         <div class="studies" role="group" aria-label="选择副图">
           <button data-study="all">全部</button><button data-study="volume">成交量</button>
           <button data-study="macd">MACD</button><button data-study="index">上证</button>
+          <button data-study="chips" aria-label="筹码分布估算" aria-controls="chartChips">筹码</button>
         </div>
         <div class="zoomer" id="zoomer">
           <button id="zoomOut" title="缩小，显示更多日线" aria-label="缩小图表">−</button>
@@ -1409,6 +1455,7 @@
   <header class="rp-head">
     <h2 id="replayTitle" class="play-link">逐局回放</h2>
     <button type="button" class="picker" id="replayPick"></button>
+    <button type="button" id="replayChips" aria-controls="replayChartChips" aria-pressed="false" title="切换筹码分布估算">筹码</button>
     <button id="replayClose" aria-label="关闭回放" title="关闭回放（Esc）">×</button>
   </header>
   <div class="rp-body">
@@ -1417,7 +1464,9 @@
         <strong id="replayDay"></strong><time id="replayDate"></time>
         <b id="replayPrice"></b><span id="replayChange"></span>
       </div>
-      <div class="rp-plot"><canvas id="replayChart" role="img" aria-label="截至回放时点的日 K 线和买卖点"></canvas></div>
+      <div class="rp-plot"><canvas id="replayChart" role="img" aria-label="截至回放时点的日 K 线和买卖点"></canvas>
+        <div class="chip-summary" id="replayChartChips" hidden></div>
+      </div>
       <div class="rp-tools">
         <span id="replayMode"></span>
         <button id="replayStudy" title="切换成交量与 MACD 副图">成交量</button>
@@ -1589,7 +1638,7 @@
 </div>
 
 <script src="vendor/qrcode.js"></script>
-<script src="cloud-save.js?v=2.5.1"></script>
+<script src="cloud-save.js?v=2.6.0"></script>
 <script>
 'use strict';
 /* ============================================================
@@ -2087,6 +2136,74 @@ function sma(arr, n) {
   }
   return out;
 }
+// 量价估算，非真实持仓。使用决策时点之前已完成的交易日，独立于图表缩放。
+function chipProfile(bars, idx, openOnly) {
+  const end = openOnly ? idx - 1 : idx;
+  const reference = bars[idx]?.[openOnly ? 1 : 2];
+  if (!Number.isFinite(reference) || reference <= 0 || end < 0) return null;
+  const days = [];
+  let low = Infinity, high = -Infinity, total = 0, cost = 0;
+  for (let i = Math.max(0,end-59); i <= end; i++) {
+    const [,o,c,h,l,v] = bars[i] || [];
+    if (![o,c,h,l,v].every(x=>Number.isFinite(x) && x > 0) || l > Math.min(o,c) || h < Math.max(o,c)) continue;
+    const weight = v * 2 ** ((i-end)/20);
+    const mode = (o+c+h+l)/4;
+    days.push({l,h,mode,weight});
+    total += weight;
+    cost += weight * (l+h+mode)/3;
+    low = Math.min(low,l);
+    high = Math.max(high,h);
+  }
+  if (!total) return null;
+
+  // 按日内三角分布的累积概率积分。单一成交价单独处理，等于参考价的量归为平价。
+  function fraction(price, inclusive = true) {
+    let sum = 0;
+    for (const {l,h,mode,weight} of days) {
+      if (price < l || (!inclusive && price === l)) continue;
+      if (price >= h) sum += weight;
+      else if (price <= mode) sum += weight * (price-l)**2 / ((h-l)*(mode-l));
+      else sum += weight * (1 - (h-price)**2 / ((h-l)*(h-mode)));
+    }
+    return clamp(sum/total,0,1);
+  }
+  function quantile(q) {
+    let a = low, b = high;
+    for (let i=0; i<32 && a<b; i++) {
+      const m = (a+b)/2;
+      if (fraction(m) < q) a = m; else b = m;
+    }
+    return b;
+  }
+  const count = Math.min(120,Math.round((high-low)*100)+1);
+  const step = count > 1 ? (high-low)/(count-1) : .01;
+  const bins = [];
+  let prior = 0, peak = 0;
+  for (let i=0; i<count; i++) {
+    const price = low + step*i;
+    const next = i === count-1 ? 1 : fraction(price+step/2);
+    bins.push({price, mass:Math.max(0,next-prior)});
+    if (bins[i].mass > bins[peak].mass) peak = i;
+    prior = next;
+  }
+  const p05 = quantile(.05), p95 = quantile(.95);
+  const profit = fraction(reference,false), loss = 1-fraction(reference);
+  return {reference,openOnly,days:days.length,low,high,bins,step,peak,
+    mean:cost/total,profit,loss,p05,p95,concentration:(p95-p05)/(p95+p05)};
+}
+
+// 缓存只留在弱引用表中，不把直方图带进对局、云存档或 JSON。
+const chipCache = new WeakMap();
+function chipsForView({R,idx,hover=-1,openOnly=false}) {
+  const day = hover >= 0 && hover <= idx ? hover : idx;
+  const atOpen = openOnly && day === idx;
+  const cached = chipCache.get(R.b);
+  if (cached?.day === day && cached.atOpen === atOpen) return cached.data;
+  const data = chipProfile(R.b,day,atOpen);
+  chipCache.set(R.b,{day,atOpen,data});
+  return data;
+}
+
 function indicators(R) {
   if (R._ind) return R._ind;
   const c = R.b.map(x => x[2]);
@@ -2814,10 +2931,10 @@ const COL = {
 const GOLD_MARK = '#f6c453';   // 买卖点/溜了断点的金色（主图与统计图共用）
 let GEO = { padL: 10, bw: 8, vis: 0, W: 0, H: 0 };
 
-function prepCanvas(cv) {
+function prepCanvas(cv, minHeight = 180) {
   const dpr = window.devicePixelRatio || 1;
   const rect = cv.getBoundingClientRect();
-  const W = Math.max(280, rect.width), H = Math.max(180, rect.height);
+  const W = Math.max(280, rect.width), H = Math.max(minHeight, rect.height);
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   }
@@ -2918,14 +3035,82 @@ function drawTradePins(ctx, marks, xC, yP, bars, i0, idx, openI, pT, pB, right, 
   }
   ctx.restore();
 }
+function chipSummary(data, blind, base) {
+  if (!data) return '<span class="chip-empty">暂无已收盘的成交量数据，无法估算筹码</span>';
+  const price = v => blind ? pctS(v/base-1,1) : '¥'+fmt(v);
+  const metric = (title,value) => `<div>${title}<b>${value}</b></div>`;
+  const range = price(data.p05) + ' ~ ' + price(data.p95);
+  const even = 1-data.profit-data.loss;
+  return `<div class="chip-caption"><strong>筹码估算 · ${data.days}日${data.openOnly ? ' · 截至昨收' : ''}</strong>
+    <span>获利 ${pctS(data.profit,1)}</span><span>套牢 ${pctS(data.loss,1)}</span>
+    ${even >= .0005 ? '<span>平价 '+pctS(even,1)+'</span>' : ''}</div>
+    <div class="chip-metrics">${metric('主峰',price(data.bins[data.peak].price))}
+    ${metric('平均成本',price(data.mean))}${metric('90% 成本区间',range)}
+    ${metric('集中度',pctS(data.concentration,1))}</div>`;
+}
+
+// 筹码与主图共用纵轴。按显示高度合并相邻价位，保留窄区间和一字板。
+function drawChips(ctx, data, left, right, top, bottom, yP) {
+  ctx.save();
+  const width = right-left, height = bottom-top;
+  ctx.beginPath(); ctx.rect(left,top,width,height); ctx.clip();
+  ctx.fillStyle = '#142a25';
+  ctx.fillRect(left,top,width,height);
+  const unit = yP(data.low)-yP(data.low+data.step);
+  const group = Math.max(1,Math.ceil((height<160 ? 1.8 : 3)/unit));
+  const thickness = Math.min(7,unit*group)-.55;
+  const rows = [];
+  let max = 0;
+  for (let i=0; i<data.bins.length; i+=group) {
+    const end = Math.min(i+group,data.bins.length);
+    let mass = 0;
+    for (let j=i; j<end; j++) mass += data.bins[j].mass;
+    const price = (data.bins[i].price + data.bins[end-1].price)/2;
+    rows.push({price,mass});
+    max = Math.max(max,mass);
+  }
+  for (const {price,mass} of rows) {
+    if (!mass) continue;
+    const w = (width-4)*mass/max;
+    ctx.fillStyle = Math.abs(price-data.reference)<1e-8 ? '#bcc9c5' : price<data.reference ? '#f67a71' : '#53cea0';
+    ctx.fillRect(right-w,yP(price)-thickness/2,w,thickness);
+  }
+  const line = (price,color,dash) => {
+    const y = Math.round(yP(price))+.5;
+    ctx.lineWidth = 1;
+    ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y);
+    ctx.strokeStyle = color; ctx.stroke();
+  };
+  line(data.reference,'#f5fff9b8',[]);
+  line(data.mean,'#ffda86',[4,2]);
+  ctx.restore();
+}
+
 function renderKline(cv, view) {
   const { R, idx, trades = [], hover = -1, blind = true, pos = null, anim = null, zoom = 0, cutI = null, iK = null, openOnly = false } = view;
   const openI = openOnly ? idx : -1;                 // 开盘断点：当天只露开盘价，其余全部藏起来
-  const { ctx, W, H } = prepCanvas(cv);
+  const withChips = view.study === 'chips';
+  const { ctx, W, H:canvasH } = prepCanvas(cv,withChips ? 110 : 180);
   const bars = R.b, vis = idx + 1;
+  const chips = withChips ? chipsForView(view) : null;
+  const summary = cv.nextElementSibling;
+  let H = canvasH;
+  if (summary?.classList.contains('chip-summary')) {
+    summary.hidden = !withChips;
+    if (withChips) {
+      const base = bars[R.P-1]?.[2] || bars[0][1];
+      const html = chipSummary(chips,blind,base);
+      if (summary.innerHTML !== html) summary.innerHTML = html;
+      summary.classList.toggle('short',canvasH<184);
+      H = Math.max(68,H-summary.offsetHeight);
+    }
+  }
   const compact = (cv.id === 'chart' || cv.id === 'replayChart') && W < 620;
-  const FUT = compact ? 6 : 8;                      // 右侧预留“未来”槽位，保证图表始终撑满宽度
-  const padL = compact ? 8 : 10, padR = compact ? 54 : 64;
+  const FUT = chips ? 2 : compact ? 6 : 8;
+  const chipWidth = chips ? Math.round(Math.min(176,W*.20)) : 0;
+  const padL = compact ? 8 : 10, padR = (compact ? 54 : 64) + chipWidth;
+  const axisX = W-padR+chipWidth+6;
   const padT = compact ? 12 : 8, padB = blind ? 7 : 20, gap = compact ? 8 : 10;
   const iw = W - padL - padR;
   // 滚动视口：主图 zoom = 玩家选的档位根数（Infinity=全部）；报告图不传 zoom 走自适应
@@ -2956,7 +3141,7 @@ function renderKline(cv, view) {
 
   const ind = indicators(R);
   const xC = i => padL + (i - i0) * bw + bw / 2;    // 视口内索引 → 像素
-  let lo = Infinity, hi = -Infinity, maxV = 0, maxT = 0, maxM = 0;
+  let lo = chips?.low ?? Infinity, hi = chips?.high ?? -Infinity, maxV = 0, maxT = 0, maxM = 0;
   for (let i = i0; i < vis; i++) {
     if (i === openI) { lo = Math.min(lo, bars[i][1]); hi = Math.max(hi, bars[i][1]); continue; }   // 开盘断点只认开盘价，均线/量能/MACD 都不算当天
     lo = Math.min(lo, bars[i][4]); hi = Math.max(hi, bars[i][3]);
@@ -2989,7 +3174,7 @@ function renderKline(cv, view) {
     ctx.strokeStyle = COL.grid; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
     ctx.fillStyle = COL.dim; ctx.textAlign = 'left';
     const yv = lo + (hi - lo) * g / 4;
-    ctx.fillText(blind ? pctS(yv / yBase - 1) : fmt(yv), W - padR + 6, y);
+    ctx.fillText(blind ? pctS(yv / yBase - 1) : fmt(yv), axisX, y);
   }
   // 窗口起点分界
   const xStart = padL + (R.P - i0) * bw;
@@ -3186,6 +3371,7 @@ function renderKline(cv, view) {
   const pins = view.pins ?? [...Array.from(buyMarks,i=>({i,buy:true})), ...Array.from(sellMarks,i=>({i,buy:false}))];
   drawTradePins(ctx,pins,xC,yP,bars,i0,idx,openI,pT,pB,W-padR,bw);
   if (railHeight) drawSignalRail(ctx,view.signals,i0,openOnly ? idx-1 : idx,xC,pB+2,railHeight-2,W-padR,hover);
+  if (chips) drawChips(ctx,chips,W-padR+2,W-padR+chipWidth,pT,pB,yP);
 
   // 复盘保留日期坐标，训练只显示图上方的局内进度。
   if (!blind) {
@@ -3213,7 +3399,7 @@ function renderKline(cv, view) {
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = COL.dim; ctx.textAlign = 'left';
-    ctx.fillText(blind ? pctS(hpx / yBase - 1) : fmt(hpx), W - padR + 6, y);
+    ctx.fillText(blind ? pctS(hpx / yBase - 1) : fmt(hpx), axisX, y);
   }
 }
 
@@ -3467,6 +3653,7 @@ function fxFrame(t) {
 
 /* ---------------- 版本日志与开局设置 ---------------- */
 const RELEASES = [
+  ['2.6.0', '筹码分布', '2026-12-16', '训练与回放新增筹码估算。查看主峰、平均成本、获利占比与 90% 成本区间，支持沿 K 线回看历史分布。开盘沿用昨收分布，收盘后才计入当天量价。'],
   ['2.5.1', '重新出发', '2026-12-16', '重置账户时可保留历史或连同复盘、统计和账户归档一起清空，支持先导出 JSON。选股条件、回放选局和倍速改用自定义菜单，手机上可展开查看详情。'],
   ['2.5.0', '云端足迹', '2026-12-16', '新增可选云存档和身份卡。用 Key 跨设备恢复训练账户、未完成对局和历史回放。支持迁移本机记录、断网补传及冲突备份。'],
   ['2.4.0', '当场决策', '2026-12-16', '开盘、收盘看到行情后分别操作，按当前价格成交，不再提前委托。卖出按钮显示实际股数，减半按今日可卖股数计算。'],
@@ -3504,6 +3691,8 @@ const RULES = [
   ['盲盘训练', '每局先给 60 根历史 K 线。股票名称和日期到结算才揭晓。红涨绿跌，个股与上证同步显示。'],
   ['选择难度', '在符合选股条件和偏好的真实历史区间中，小白更容易抽到首阶段上涨的行情，高手不按涨跌加权，专业档更常遇到下跌。三档都有涨有跌，续期沿原行情继续。'],
   ['选股条件', '固定 30 个交易日开局，可续期。条件须在开局前一日收盘成立。不限条件时随机选股，投资偏好只对合格区间加权。白马蓝筹限定代表股名单，强势龙头按相对强度筛选。'],
+  ['筹码分布', '点图下「筹码」，沿 K 线滑动可看历史。根据近 60 个已收盘日的成交量和价格估算，无法反映实际持仓。红色获利、绿色套牢、灰色平价，白线是参考价，金色虚线是平均成本。开盘沿用昨收分布，按开盘价估算获利比例。'],
+  ['筹码读数', '训练按开局前一日收盘价显示相对涨跌，回放显示价格。主峰是估算筹码最多的价位。90% 区间取成本分布的第 5 至 95 百分位，集中度为两端价差除以两端价之和，越小越集中。'],
   ['智能陪练', '顶部「智能陪练」可独立开关五种策略。图中红买绿卖为你的成交，陪练栏的向上和向下标记分别是收盘买入与卖出信号。数字表示同向策略数，点击日线或打开陪练可查看来源。'],
   ['模拟杠杆', '各难度默认关闭，仅用自有资金。开启后可选 2 至 100 倍，续期沿用，下一局默认关闭。半仓使用一半可用现金作保证金和佣金。融资按年息 6% 单利、自然日 / 365 计费，卖出按批次归还本金与利息。'],
   ['模拟强平', '每日开盘、收盘检查。账户净权益不高于剩余仓位初始保证金的 50% 时触发全仓强平。开盘触发时优先强平，收盘触发锁定至次日开盘，阶段末按收盘结算。仍执行 T+1。跳空穿仓按零权益结算，重开需重置模拟账户。仅为游戏规则。'],
@@ -3511,7 +3700,7 @@ const RULES = [
   ['开盘交易', '看到今天开盘行情再决定，买卖按当前开盘价成交。开盘成交或点「看收盘」后揭晓当日走势。'],
   ['收盘交易', '直接按当日收盘价模拟成交，不模拟排队和流动性。点「下一日开盘」只推进时间，等看到新一天的开盘行情再下单。开盘、收盘各可成交一笔。'],
   ['今日可卖', '每个交易日解锁此前买入的股票，扣除今天已经卖出的股数。今天买入的部分次日才可卖。卖出按钮显示实际股数，减半按今日剩余可卖量的一半向下取整到百股。'],
-  ['键盘与图表', '← 买卖，↑ 调仓，→ 看收盘或进入下一日开盘。可切换成交量、MACD、上证副图。滚轮或双指缩放图表。'],
+  ['键盘与图表', '← 买卖，↑ 调仓，→ 看收盘或进入下一日开盘。可切换成交量、MACD、上证与筹码。滚轮或双指缩放图表。'],
   ['资金与费用', '模拟账户从 10 万元起步，跨局延续。买卖按 100 股取整，每笔佣金万分之三，最低 5 元。卖出另收万分之五印花税。'],
   ['结算与复盘', '阶段末可继续最多 30 个交易日。提前退出按当前时点结算，当天已成交且仍持仓时需等到次日。复盘中可对比同期持有收益和最大回撤。'],
   ['逐局回放', '有本机记录后，在首页点「回放」选局，或从复盘记录与结算页直接打开。空格播放或暂停，左右键逐步查看，按住 Shift 配合左右键跳转关键点。回放只读，交易和账户不受影响。'],
@@ -3774,7 +3963,7 @@ function initUI() {
   mountChoices($('styleChoices'), 'style', STYLES);
   try {
     const saved = localStorage.getItem('gugod_study');
-    if (['all', 'volume', 'macd', 'index'].includes(saved)) G.study = saved;
+    if (['all', 'volume', 'macd', 'index', 'chips'].includes(saved)) G.study = saved;
   } catch {}
   $('zoomN').textContent = zoomLabel(zoomDefaultIndex());
   bindEvts();
@@ -4391,7 +4580,8 @@ function openReplay(rec, step = 0, autoplay = false) {
 
 function loadReplay(rec, step, autoplay) {
   clearTimeout(replay?.timer);
-  replay = { ...buildReplay(rec), study:'volume', step:0, timer:null, playing:false };
+  replay = { ...buildReplay(rec), study:replay?.study || 'volume',
+    chips:replay?.chips ?? (activeStudy() === 'chips'), step:0, timer:null, playing:false };
   const { frames, keys } = replay;
   const max = frames.length - 1;
   $('replayMode').textContent = describeMode(rec.mode);
@@ -4411,7 +4601,8 @@ function paintReplay() {
   if (!$('replay').open || !replay) return;
   const chart = $('replayChart');
   const zoom = chart.clientWidth < 500 ? 36 : 68;
-  renderKline(chart, replayView(replay, replay.step, zoom, replay.study));
+  renderKline(chart, replayView(replay, replay.step, zoom, replay.chips ? 'chips' : replay.study));
+  $('replayChips').setAttribute('aria-pressed',String(replay.chips));
   $('replayStudy').textContent = replay.study === 'volume' ? '成交量' : 'MACD';
 }
 
@@ -4516,8 +4707,13 @@ function bindReplay() {
   $('replayNext').onclick = () => move(1);
   $('replayBack').onclick = () => move(-1, true);
   $('replayForward').onclick = () => move(1, true);
+  $('replayChips').onclick = () => {
+    replay.chips = !replay.chips;
+    paintReplay();
+  };
   $('replayStudy').onclick = () => {
-    replay.study = replay.study === 'volume' ? 'macd' : 'volume';
+    if (replay.chips) replay.chips = false;
+    else replay.study = replay.study === 'volume' ? 'macd' : 'volume';
     paintReplay();
   };
   $('replaySeek').oninput = e => seekReplay(Number(e.target.value));

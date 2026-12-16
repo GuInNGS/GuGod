@@ -105,7 +105,7 @@ const Cloud = (() => {
     known = new Set(data.history.map(m=>m.id));
     selectedMode = validMode(data.mode);
     selectedBots = Object.keys(ADVISERS).filter(id=>data.bots.includes(id));
-    G.study = ['all','volume','index','macd'].includes(data.study) ? data.study : undefined;
+    G.study = ['all','volume','index','macd','chips'].includes(data.study) ? data.study : undefined;
     G.game = structuredClone(data.game);
     G.resuming = !!G.game;
     G.hover = -1;
