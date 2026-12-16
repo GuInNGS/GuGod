@@ -848,8 +848,23 @@
   #btnJudge{margin-left:auto;cursor:pointer;white-space:nowrap;border:1px solid #536454;background:#23332a;color:var(--gold);border-radius:8px;padding:0 9px;font-size:13px;min-height:38px}
   #btnJudge:hover,#btnJudge.active,.judge-choices [aria-pressed=true]{background:#443a25;border-color:#d6ad6a;color:#ffdf9d}
   @container(max-width:325px){.ticket-head{gap:6px}.ticket-head .session-icon{display:none}}
-  @container(max-width:286px){#fillTime{display:none}}
+  @container(max-width:310px){#fillTime{display:none}}
   .ticket-head:has(#btnJudge[hidden]) #btnEnd{margin-left:auto}
+  .ticket-head:has(#orderTiming:not([hidden])) :is(.session-icon,#sessionTitle,#fillTime){display:none}
+  #orderTiming{display:inline-flex;gap:2px;background:#081b17;border:1px solid #38534a;padding:2px;border-radius:11px}
+  #orderTiming button{padding:0 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:#aec4b9;
+    font-weight:600;font-family:inherit;font-size:13px;min-height:34px;cursor:pointer;white-space:nowrap}
+  #orderTiming [aria-pressed=true]{background:#433921;border-color:#aa8b51;color:#ffdfa1}
+  #orderTiming button:disabled{cursor:default}
+  @container(max-width:350px){
+    #orderTiming button{font-size:12px;padding-inline:6px}
+    .ticket-head:has(#orderTiming:not([hidden])){gap:5px}
+    #btnJudge{font-size:12px;padding-inline:6px}
+  }
+  @container(max-width:275px){
+    #orderTiming button{font-size:11px;padding-inline:3px}
+    #btnJudge{padding-inline:3px}#btnEnd{font-size:11px}
+  }
   #judgeDialog{width:min(440px,94vw);max-height:90dvh;padding:0;background:#0d201d;color:var(--txt);border:1px solid #42584d;border-radius:18px;overscroll-behavior:contain}
   #judgeDialog::backdrop{background:#020c0ba8;backdrop-filter:blur(4px)}
   #judgeForm{padding:clamp(14px,4vw,22px)}
@@ -858,6 +873,16 @@
   #judgeForm h3{font-size:14px;margin:19px 0 10px}
   #judgeForm small,#judgeTime{color:var(--muted);font-weight:400;font-size:12px}
   #judgeTime{margin:0 0 14px}
+  #judgeMorning{margin:0 0 12px;padding:8px 10px;border-radius:9px;background:#192f28;overflow-wrap:anywhere;font-size:12px;color:#c4d4cb}
+  #judgeMorning summary{cursor:pointer;color:var(--gold)}
+  #judgeMorning p{margin:6px 0 0;white-space:pre-wrap}
+  #judgePhase,.judge-phase{color:#efcb87}
+  #judgePhase[data-phase=close],.judge-phase[data-phase=close]{color:#95d4e7}
+  #repJudgeSec h3{flex-wrap:wrap}
+  #repJudgeFilters{display:flex;gap:5px;margin-bottom:7px;align-items:center}
+  #repJudgeFilters button{min-height:36px;padding:0 13px;border:1px solid var(--line2);background:transparent;color:var(--muted);font-size:12px;border-radius:8px;cursor:pointer}
+  #repJudgeFilters [aria-pressed=true]{background:#393422;color:#f5d392;border-color:#947948}
+  #repJudgeFilters button:disabled{opacity:.45;cursor:default}
   #judgeCancel{font-size:24px;width:34px;line-height:1}
   .judge-choices{display:flex;flex-wrap:wrap;gap:7px}
   .judge-choices button{cursor:pointer;font-size:13px;padding:0 10px;min-height:36px;color:#d5e0da;border-radius:9px;border:1px solid #394d43;background:#142a24}
@@ -1062,8 +1087,8 @@
               <span class="lg"><i class="dot" style="background:#ef4444"></i>MACD柱</span>
             </div>
             <p>开盘下单立即成交。昨晚的委托若已成交，今天开盘不能再下单，点「看收盘」继续。</p>
-            <p>收盘先点选委托，再点「确认委托」进入次日开盘。再次点选可撤销，改选另一项可替换委托。</p>
-            <p>新买入的股票次日可卖。当天成交且仍持仓不能提前结算。阶段最后一天仅可卖出旧仓。</p>
+            <p>收盘先选择「当日收盘」或「次日开盘」，再选买卖并确认。切换成交时间会清除待确认的选择。</p>
+            <p>今天买入的股票次日可卖。今早加仓后，选「当日收盘」可卖出旧仓。阶段最后一天仅可卖出旧仓。</p>
             <p>下方可切换副图。<span class="mouse-tip">滚轮缩放 · 双击复位</span><span class="touch-tip">双指缩放</span></p>
             <p class="keyboard-tip"><kbd>← / A</kbd> 买卖　<kbd>↑ / W</kbd> 调仓　<kbd>→ / D</kbd> 推进或确认</p>
           </div>
@@ -1134,7 +1159,11 @@
           <span class="session-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path id="sessionIcon"/></svg></span>
           <strong id="sessionTitle">开盘交易</strong>
           <span id="fillTime"></span>
-          <button id="btnJudge" type="button" aria-haspopup="dialog" title="判断理由（选填）">记理由</button>
+          <div id="orderTiming" role="group" aria-label="选择成交时间" hidden>
+            <button type="button" id="fillClose" aria-pressed="false" title="按当日收盘价模拟成交，不模拟排队">当日收盘</button>
+            <button type="button" id="fillNext" aria-pressed="true" title="按次日开盘价模拟成交">次日开盘</button>
+          </div>
+          <button id="btnJudge" type="button" aria-haspopup="dialog" title="开盘理由（选填）">开盘理由</button>
           <button id="btnEnd" class="plain" type="button">提前结算</button>
         </div>
         <div class="order-row">
@@ -1243,16 +1272,17 @@
 
 <dialog id="judgeDialog" aria-labelledby="judgeTitle">
   <form method="dialog" id="judgeForm">
-    <header><h2 id="judgeTitle">判断理由 <small>选填</small></h2>
+    <header><h2 id="judgeTitle"><span id="judgePhase"></span>理由 <small>选填</small></h2>
       <button type="button" class="plain" id="judgeCancel" aria-label="取消修改">×</button>
     </header>
     <p id="judgeTime"></p>
+    <details id="judgeMorning" hidden><summary>查看今天的开盘判断</summary><p></p></details>
     <div id="judgeView" class="judge-choices" role="group" aria-label="方向"></div>
     <h3>为什么这么想？<small>可多选</small></h3>
     <div id="judgeTags" class="judge-choices" role="group" aria-label="理由"></div>
     <textarea id="judgeText" rows="2" maxlength="120" aria-label="其他理由" placeholder="其他理由，或补充自己的想法（最多 120 字）"></textarea>
     <footer><button class="plain" id="judgeClear" type="button">清空</button>
-      <button class="gold-btn" type="submit">记下判断</button></footer>
+      <button class="gold-btn" id="judgeSave" type="submit">记下判断</button></footer>
   </form>
 </dialog>
 
@@ -1346,6 +1376,9 @@
 
     <section class="rep-sec" id="repJudgeSec" hidden>
       <h3>判断回顾 <span class="tag" id="repJudgeCount"></span></h3>
+      <div id="repJudgeFilters" role="group" aria-label="按判断时点筛选">
+        <button data-phase="all">全部</button><button data-phase="open">开盘</button><button data-phase="close">收盘</button>
+      </div>
       <div id="repJudges"></div>
     </section>
     <div class="rep-sec" id="repTradesSec">
@@ -1401,7 +1434,7 @@
 <dialog id="coachPanel" aria-labelledby="coachTitle">
   <header><h2 id="coachTitle">智能陪练</h2><button class="plain" id="allBots">全部关闭</button>
     <button class="plain" id="coachClose" aria-label="关闭智能陪练">×</button></header>
-  <p class="coach-intro">信号在收盘后产生，最早次日开盘执行，不会替你下单。陪练栏中 <b class="up">▲ 买入</b>、<b class="down">▼ 卖出</b>，数字为同向策略数。K 线旁的「买」「卖」是你的成交。</p>
+  <p class="coach-intro">陪练信号在收盘后产生，策略按次日开盘执行，不会替你下单。陪练栏中 <b class="up">▲ 买入</b>、<b class="down">▼ 卖出</b>，数字为同向策略数。K 线旁的「买」「卖」是你的成交。</p>
   <div id="coachRows"></div>
   <h3>本局信号</h3><div id="coachList"></div>
   <details class="backtest"><summary>原版两种策略的历史回测</summary>
@@ -1694,7 +1727,7 @@ const LEVELS = {
     intro: '从一笔半仓开始，慢慢读懂每根 K 线。',
     open: ['先看开盘，再决定买多少。', '没看准也可以先观望一天。'],
     wait: '继续观望', hold: '继续持有', ask: '先练到这里？', exit: '结束练习',
-    hints: ['开盘下单会立即成交。想再看看，就点「看收盘」。', '选好委托后再确认，也可以直接去下一天。', '开盘已经成交，现在可以看收盘了。'],
+    hints: ['开盘下单会立即成交。想再看看，就点「看收盘」。', '默认明早成交。想用今天的收盘价，先点「当日收盘」。', '开盘已经成交，现在可以看收盘了。'],
     stage: '回头看看，哪些时候你想买入，哪些时候你愿意等一等？',
     noTrade: '这局一直在观望。回看图表，挑一个你愿意用半仓试试的位置。',
     results: ['先找找哪一笔亏得最多，看看当时的信号。', '这次接近平手，再看看手续费花了多少。', '有收获！看一眼买卖点，记下做对的那一步。'],
@@ -2114,8 +2147,7 @@ function initAdvisers() {
 /* ---------------- 核心逻辑（纯函数，可单测） ----------------
    规则：每个交易日先停在「开盘断点」（phase='open'），此时只露开盘价，看不到当天的
    收盘、量能、MACD。开盘时可直接按当天开盘价下单，也可以点「看收盘」揭晓整天。
-   揭晓后（phase='close'）回到原来的收盘口径：收盘做决定，成交价 =「次日开盘价」，
-   成交后自动落到下一个交易日的开盘断点。
+   揭晓后（phase='close'）可切换当日收盘模拟成交或次日开盘委托。开盘和收盘分别限一笔。
    空仓可买全仓或半仓；满仓可卖半仓；半仓可加满；持仓均可全卖。
    记号 B/S 画在成交那一天（同一个开盘日或次日），成本线也从成交日画起。
    每个开盘只能成交一笔，昨收下单和今开下单共用这个名额。卖出逐批核验 T+1。
@@ -2131,7 +2163,8 @@ function createGame(R, base) {
     phase: 'open',              // 'open'=开盘断点（只露开盘价）/ 'close'=整天已揭晓
     base: start,                // 本局起始权益（连续账户 = 上一局结算权益）
     cash: start, position: 'flat', lots: [], shares: 0, buyPrice: 0, buyCost: 0,
-    lastFillIdx: -1, order: null, orders: [], judgment: null, judgments: [], trades: [], eq: [], done: false, result: null,
+    lastFillIdx: -1, lastFillPhase: null, atClose: false, order: null, orders: [],
+    judgment: null, judgments: [], trades: [], eq: [], done: false, result: null,
     leverage: leverageOf(R.mode), interestPaid: 0, marginCall: false, forced: false, shortfall: 0,
     startedAt: new Date().toISOString(),
   };
@@ -2167,6 +2200,7 @@ function markEquity(g) {
 function forceExit(g, i) {
   g.idx = i;
   g.phase = 'open';
+  g.atClose = false;
   g.order = null;
   g.marginCall = false;
   g.forced = true;
@@ -2181,22 +2215,37 @@ function endOfDecision(g) {
     gameSettle(g);
   } else g.marginCall = true;
 }
-/** 下单落在哪一根：开盘断点=今天开盘，收盘决定=次日开盘 */
-function fillIdxOf(g) { return g.phase === 'open' ? g.idx : g.idx + 1; }
+function closeFilled(g) { return g.lastFillIdx === g.idx && g.lastFillPhase === 'close'; }
+function closingNow(g) { return g.phase === 'close' && g.atClose; }
+function setOrderTiming(g, atClose) {
+  if (g.done || g.marginCall || g.phase !== 'close' || g.idx >= g.lastIdx || closeFilled(g)) return false;
+  if (g.atClose !== atClose) g.order = null; // 换价必须重选，保留同一时点的理由。
+  g.atClose = atClose;
+  return true;
+}
+function fillIdxOf(g) { return g.phase === 'open' || closingNow(g) ? g.idx : g.idx + 1; }
+function canFill(g, i) {
+  if (g.done || g.marginCall || closeFilled(g)) return false;
+  return closingNow(g) ? i === g.idx && i < g.lastIdx : i > g.lastFillIdx && i <= g.lastIdx;
+}
 function canBuy(g) {
   const i = fillIdxOf(g);
-  return !g.done && !g.marginCall && g.cash > 0 && i > g.lastFillIdx && i < g.lastIdx && g.position !== 'full';
+  return canFill(g, i) && g.cash > 0 && i < g.lastIdx && g.position !== 'full';
 }
-// 先核对整笔，再动现金和 FIFO 批次。全卖/减半均不自动缩水成部分成交。
-function sellQuantity(g, i, half) {
+function sellableOn(g, i) {
+  return g.lots.reduce((n, lot) => n + (lot.bIdx < i ? lot.shares : 0), 0);
+}
+// 按原始股数核验 T+1。卖旧仓是独立指令，不能把全卖或减半悄悄改成部分成交。
+function sellQuantity(g, i, half, oldOnly = false) {
+  const available = sellableOn(g, i);
+  if (oldOnly) return !half && closingNow(g) && i === g.idx && available < g.shares ? available : 0;
   if (half && g.position !== 'full') return 0;
   const wanted = half ? Math.floor(g.shares / 200) * 100 : g.shares;
-  const available = g.lots.reduce((n, lot) => n + (lot.bIdx < i ? lot.shares : 0), 0);
   return wanted <= available ? wanted : 0;
 }
-function canSell(g, half = false) {
+function canSell(g, half = false, oldOnly = false) {
   const i = fillIdxOf(g);
-  return !g.done && !g.marginCall && i > g.lastFillIdx && i <= g.lastIdx && sellQuantity(g, i, half) > 0;
+  return canFill(g, i) && sellQuantity(g, i, half, oldOnly) > 0;
 }
 function canBail(g) {
   if (g.done || g.marginCall || g.order || (g.idx === g.lastIdx && g.phase === 'close')) return false;
@@ -2227,7 +2276,7 @@ function buyQuote(cash, price, half, leverage = 1) {
 }
 function buyAt(g, i, half = false) {
   if (i !== fillIdxOf(g) || !canBuy(g) || (half && g.position !== 'flat')) return false;
-  const price = openOf(g, i);
+  const price = closingNow(g) ? closeOf(g, i) : openOf(g, i);
   const { sh, comm } = buyQuote(g.cash, price, half, g.leverage);
   if (sh < 100) return false;
   const margin = price * sh / g.leverage;
@@ -2235,22 +2284,24 @@ function buyAt(g, i, half = false) {
   const cost = margin + comm;
   g.cash -= cost;
   g.lastFillIdx = i;
-  g.lots.push({ bIdx: i, bDate: g.R.b[i][0], bPrice: price, shares: sh, cost, loan });
+  g.lastFillPhase = closingNow(g) ? 'close' : 'open';
+  g.lots.push({ bIdx: i, bPhase: g.lastFillPhase, bDate: g.R.b[i][0], bPrice: price, shares: sh, cost, loan });
   updatePosition(g, half ? 'half' : 'full');
   return true;
 }
-/** 普通委托按开盘价成交。结算传入当前计价，仍须逐批通过 T+1。 */
-function sellAt(g, i, px, half = false) {
+/** 仅结算时传入当前计价。各成交时点均须逐批通过 T+1。 */
+function sellAt(g, i, px, half = false, oldOnly = false) {
   if (g.done || i > g.lastIdx) return false;
   const settling = px != null;
   if (settling) {
-    if (i !== g.idx || half || px !== markPx(g)) return false;
+    if (i !== g.idx || half || oldOnly || px !== markPx(g)) return false;
     if (i !== g.lastIdx && !canBail(g)) return false;
-  } else if (i !== fillIdxOf(g) || !canSell(g, half)) return false;
-  const shares = sellQuantity(g, i, half);
+  } else if (i !== fillIdxOf(g) || !canSell(g, half, oldOnly)) return false;
+  const shares = sellQuantity(g, i, half, oldOnly);
   if (!shares) return false;
-  const price = settling ? px : openOf(g, i);
-  const indexPrice = settling && g.phase === 'close' ? g.R.is[i] : indexOpen(g.R, i);
+  const sPhase = settling ? g.phase : closingNow(g) ? 'close' : 'open';
+  const price = sPhase === 'close' ? closeOf(g, i) : openOf(g, i);
+  const indexPrice = sPhase === 'close' ? g.R.is[i] : indexOpen(g.R, i);
   const gross = shares * price;
   const comm = Math.max(FEE.commMin, gross * FEE.comm);
   const stamp = gross * FEE.stamp;
@@ -2274,19 +2325,20 @@ function sellAt(g, i, px, half = false) {
   const net = gross - comm - stamp - loan - interest;
   const bPrice = entries.length === 1 ? entries[0].bPrice
     : entries.reduce((n, entry) => n + entry.shares * entry.bPrice, 0) / shares;
-  const { bIdx, bDate } = entries[0];
+  const { bIdx, bDate, bPhase } = entries[0];
   const R = g.R;
   const trade = {
-    bIdx, sIdx: i, bDate, sDate: R.b[i][0], sPhase: settling ? g.phase : 'open',
+    bIdx, sIdx: i, bDate, sDate: R.b[i][0], bPhase, sPhase,
     bPrice, sPrice: price, shares, cost, net, loan, interest, ret: (net - cost) / cost, hold: i - bIdx,
     bh: entries.reduce((n, e) => n + e.cost / cost * (price / e.bPrice - 1), 0),
-    bench: entries.reduce((n, e) => n + e.cost / cost * (indexPrice / indexOpen(R, e.bIdx) - 1), 0),
+    bench: entries.reduce((n, e) => n + e.cost / cost * (indexPrice / (e.bPhase === 'close' ? R.is[e.bIdx] : indexOpen(R, e.bIdx)) - 1), 0),
   };
   if (entries.length > 1) trade.entries = entries;
   g.trades.push(trade);
   g.lastFillIdx = i;
+  g.lastFillPhase = sPhase;
   g.cash += net;
-  updatePosition(g, half ? 'half' : 'flat');
+  updatePosition(g, g.lots.length ? 'half' : 'flat');
   return true;
 }
 
@@ -2303,25 +2355,29 @@ function heldDaysOf(trades) {
 }
 
 function tradeEntries(trade) { return trade.entries || [trade]; }
+function fillLabel(date, phase) {
+  return date + (phase === 'open' ? ' 开盘' : phase === 'close' ? ' 收盘' : '');
+}
 
 // 草稿只属于当前决策点。改选和撤单都不移动时钟，推进时才记一次。
-function saveJudgment(g, action) {
+function saveJudgment(g, action, atClose = false) {
   if (!g.judgment) return;
-  g.judgments.push({ ...g.judgment, idx: g.idx, phase: g.phase, action });
+  g.judgments.push({ ...g.judgment, idx: g.idx, phase: g.phase, action, ...(atClose ? { atClose:true } : {}) });
   g.judgment = null;
 }
 
-/** 两个决策时点共用实际成交日的交易额度：
- *  开盘断点（phase='open'）→ 按「今天开盘价」成交，当天随即揭晓，收盘还能再做一次决定；
- *  收盘决定（phase='close'）→ 按「次日开盘价」成交，落到下一个交易日的开盘断点。 */
+/** 开盘成交后揭晓收盘。收盘成交后停在当前日展示回执，只有推进时才检查次日行情。 */
 function gameAct(g, kind) {
   if (g.done) return false;
   const open = g.phase === 'open';
   if (!open && g.idx >= g.lastIdx) return false;   // 收盘相位到末日就不再下单，交给结算
-  const fill = fillIdxOf(g);
+  const trading = ['buy','buyHalf','sell','sellHalf','sellOld'].includes(kind);
+  const atClose = closingNow(g) && trading;
+  if (trading && (closeFilled(g) || (kind === 'sellOld' && !atClose))) return false;
+  const fill = open || atClose ? g.idx : g.idx+1;
   // 仅记最终提交的隔夜委托。未成交和被强平替代的委托也能在回放中找到。
-  const submitted = !open && ['buy','buyHalf','sell','sellHalf'].includes(kind);
-  if (!open && g.leverage > 1 && (g.marginCall || accountAt(g, fill, openOf(g, fill)).breached)) {
+  const submitted = !open && !atClose && trading;
+  if (!open && !atClose && g.leverage > 1 && (g.marginCall || accountAt(g, fill, openOf(g, fill)).breached)) {
     if (submitted) g.orders.push([g.idx, kind]);
     saveJudgment(g, '次日强平');
     return forceExit(g, fill);
@@ -2332,19 +2388,20 @@ function gameAct(g, kind) {
     // 昨晚下的委托要等开盘才知道资金是否够一手。未成交也应推进到开盘。
     action = kind === 'buyHalf' ? '半仓买入' : g.shares ? '加到满仓' : '全仓买入';
     if (!buyAt(g, fill, kind === 'buyHalf')) {
-      if (open) return false;
+      if (open || atClose) return false;
       action += '（未成交）';
     }
-  } else if (kind === 'sell' || kind === 'sellHalf') {
-    if (!sellAt(g, fill, undefined, kind === 'sellHalf')) return false;
-    action = kind === 'sellHalf' ? '减仓一半' : '全部卖出';
+  } else if (kind === 'sell' || kind === 'sellHalf' || kind === 'sellOld') {
+    if (!sellAt(g, fill, undefined, kind === 'sellHalf', kind === 'sellOld')) return false;
+    action = kind === 'sellOld' ? '卖出旧仓' : kind === 'sellHalf' ? '减仓一半' : '全部卖出';
   } else if (kind === 'hold' || kind === 'wait') action = g.shares ? '持有' : '观望';
   else return false;
   if (submitted) g.orders.push(g.lastFillIdx === fill ? [g.idx, kind] : [g.idx, kind, 'miss']);
-  saveJudgment(g, action);
+  saveJudgment(g, action, atClose);
   g.order = null;
+  g.atClose = false;
   if (open) g.phase = 'close';                     // 开盘成交后，当天随即揭晓
-  else { g.idx = fill; g.phase = 'open'; }
+  else if (!atClose) { g.idx = fill; g.phase = 'open'; }
   endOfDecision(g);
   return true;
 }
@@ -2365,6 +2422,7 @@ function extendStage(g) {
   g.lastIdx = g.P + g.L - 1;
   g.stage = (g.stage || 1) + 1;
   g.idx = g.P + oldL;
+  g.atClose = false;
   g.phase = 'open';
   if (g.leverage > 1 && accountAt(g).breached) return forceExit(g, g.idx);
   markEquity(g);
@@ -2530,7 +2588,7 @@ function buildReplay(rec) {
   });
   const at = (i, phase) => frames[(i-P)*2 + (phase === 'close' ? 1 : 0)];
   for (const t of rec.trades || []) {
-    for (const e of tradeEntries(t)) at(e.bIdx, 'open')?.buys.push(e);
+    for (const e of tradeEntries(t)) at(e.bIdx, e.bPhase || 'open')?.buys.push(e);
     // 旧版没写成交时点。只有结算日可能用收盘价卖出，开盘退出优先遵照存档。
     const closing = t.sIdx === last && rec.exit?.phase !== 'open' && t.sPrice === R.b[last][2];
     at(t.sIdx, t.sPhase || (closing ? 'close' : 'open'))?.sales.push(t);
@@ -2574,7 +2632,7 @@ function buildReplay(rec) {
       cash += sale.net;
       shares -= sale.shares;
     }
-    if (buys.length) pins.push({ i:idx, buy:true, step });
+    if (buys.length && (f.open || !frames[step-1].buys.length)) pins.push({ i:idx, buy:true, step });
     if (sales.length) pins.push({ i:idx, buy:false, step });
     const acc = accountAt({ R, cash, shares, lots, leverage }, idx, f.price);
     const saved = end ? rec.equity ?? rec.cash : !f.open ? rec.eq?.[idx-P] : null;
@@ -3267,6 +3325,7 @@ function fxFrame(t) {
 
 /* ---------------- 版本日志与开局设置 ---------------- */
 const RELEASES = [
+  ['2.3.0', '开收有别', '2026-12-16', '分别记录、筛选和回放开盘与收盘理由。新增当日收盘模拟成交，保留次日开盘委托。开盘加仓后，收盘只可卖出前一交易日已持有的股份。'],
   ['2.2.0', '时光回放', '2026-12-16', '从首页、结算或历史记录回放某一局，逐步查看开盘和收盘。支持倍速、拖动进度、跳转成交与判断，还原当时的持仓和权益。'],
   ['2.1.0', '落笔有据', '2026-12-15', '三档难度都可单局开启模拟杠杆。交易或观望前可记下方向和理由，结算后按时点复盘。'],
   ['2.0.0', '群策观盘', '2026-12-15', '五位智能陪练共用信号栏，重绘买卖标记。固定 30 日开局，可按八种技术条件选股。专业档开放 1 至 100 倍模拟杠杆。'],
@@ -3302,9 +3361,10 @@ const RULES = [
   ['智能陪练', '顶部「智能陪练」可独立开关五种策略。图中红买绿卖为你的成交，陪练栏的向上和向下标记分别是收盘买入与卖出信号。数字表示同向策略数，点击日线或打开陪练可查看来源。'],
   ['模拟杠杆', '各难度默认关闭，仅用自有资金。开启后可选 2 至 100 倍，续期沿用，下一局默认关闭。半仓使用一半可用现金作保证金和佣金。融资按年息 6% 单利、自然日 / 365 计费，卖出按批次归还本金与利息。'],
   ['模拟强平', '每日开盘、收盘检查。账户净权益不高于剩余初始保证金的 50% 时触发全仓强平。开盘触发优先于委托，收盘触发锁定至次日开盘，阶段末按收盘结算。仍执行 T+1。跳空穿仓按零权益结算，重开需重置模拟账户。仅为游戏规则。'],
-  ['判断理由', '操作前点「记理由」，可选看涨、看空或观望，勾选理由或自己填写。每次只标记当前开盘或收盘，确认操作或推进后记入复盘。留空也能直接操作。'],
+  ['判断理由', '开盘和收盘各有一组理由，可选择方向、勾选标签或补充文字。收盘时可查看今早的判断。复盘支持分开筛选、从对应时点回放。留空也能操作。'],
   ['开盘交易', '每个开盘最多成交一笔。可以按开盘价直接下单，或点「看收盘」观望。当天买入的股票最快在下一个交易日卖出。'],
-  ['收盘委托', '先选买卖或调仓，再点「确认委托」进入次日开盘。再次点选可撤销，点另一项可改选。未选委托时直接进入次日，不交易。'],
+  ['收盘交易', '默认选「次日开盘」。切换到「当日收盘」，选买卖并确认后按今天的收盘价模拟成交。所有历史局统一使用此训练规则，忽略排队和流动性。每个收盘最多成交一笔。切换时点会撤销未确认的选择。'],
+  ['卖出旧仓', '按买入日逐笔核对 T+1。今天开盘加满后，切到「当日收盘」可卖出昨天已有的股数。若旧仓不足总持股的一半，减半按钮会禁用。当日新买的部分最快明天开盘可卖。'],
   ['键盘与图表', '← 买卖，↑ 调仓，→ 推进或确认委托。可切换成交量、MACD、上证副图。滚轮或双指缩放图表。'],
   ['资金与费用', '模拟账户从 10 万元起步，跨局延续。买卖按 100 股取整，每笔佣金万分之三，最低 5 元。卖出另收万分之五印花税。'],
   ['结算与复盘', '阶段末可继续最多 30 个交易日。提前退出按当前时点结算，当天已成交且仍持仓时需等到次日。复盘中可对比同期持有收益和最大回撤。'],
@@ -3699,7 +3759,7 @@ function renderAccount() {
   $('aEquity').className = cls(cum);
   $('aCash').textContent = '¥' + money(g.cash);
   $('aState').dataset.position = g.position;
-  const sellable = g.lots.reduce((sum, lot) => sum + (lot.bIdx < g.idx ? lot.shares : 0), 0);
+  const sellable = sellableOn(g, g.idx);
   $('aPos').textContent = g.shares ? g.shares.toLocaleString() + ' / ' + sellable.toLocaleString() + ' 股' : '—';
   const unrealized = account.holdings - account.loan - account.interest - g.buyCost;
   $('aPnl').textContent = g.shares > 0 ? pctS(unrealized / g.buyCost) : '—';
@@ -3723,21 +3783,26 @@ function positionAction(g) {
 // 两种输入方式共用一套判断，读不到明天的价格，也不提前改动仓位。
 function orderOptions(g) {
   const half = g.position === 'half';
-  const main = g.shares ? 'sell' : 'buy';
+  const today = closingNow(g), available = sellableOn(g,g.idx);
+  const mixed = today && available > 0 && available < g.shares;
+  const main = mixed ? 'sellOld' : g.shares ? 'sell' : 'buy';
   const adjust = half ? 'buy' : g.shares ? 'sellHalf' : 'buyHalf';
   const option = kind => {
     const buy = kind === 'buy' || kind === 'buyHalf';
     let reason = '';
     if (g.done) reason = '本局已结算';
     else if (g.marginCall) reason = '已触发强平';
+    else if (closeFilled(g)) reason = '本次收盘已成交';
     else if (g.phase === 'open' && g.idx === g.lastFillIdx) reason = '本次开盘已成交';
     else if (buy && !canBuy(g)) reason = '阶段末禁止买入';
-    else if (!buy && !canSell(g, kind === 'sellHalf')) reason = '不足一手可减';
-    else if (buy && g.phase === 'open' && !buyQuote(g.cash, markPx(g), kind === 'buyHalf', g.leverage).sh) reason = '资金不足一手';
+    else if (!buy && today && !available) reason = '今日买入已锁定';
+    else if (!buy && !canSell(g, kind === 'sellHalf', kind === 'sellOld')) reason = mixed ? '旧仓不足半仓' : '不足一手可减';
+    else if (buy && (g.phase === 'open' || today) && !buyQuote(g.cash, markPx(g), kind === 'buyHalf', g.leverage).sh) reason = '资金不足一手';
     const [name, label, detail] = {
       buy: half ? ['加到满仓','委托加满','剩余资金'] : ['全仓买入','委托买满','全部资金'],
       buyHalf: ['半仓买入','委托半仓','一半资金'],
       sell: ['全部卖出','委托全卖','全部持仓'],
+      sellOld: ['卖出旧仓','卖出旧仓',available.toLocaleString() + ' 股'],
       sellHalf: ['减仓一半','委托减半','按整手取整'],
     }[kind];
     return { kind, buy, name, label, detail, reason };
@@ -3745,7 +3810,7 @@ function orderOptions(g) {
   return { a: option(main), position: option(adjust) };
 }
 
-// 收盘只选单，允许改选或取消。只有推进按钮才会执行收盘委托。
+// 收盘先选单，允许改选或取消。确认时按所选时点成交。
 function takeAction(g, side) {
   if (g.done || (g.idx === g.lastIdx && g.phase === 'close')) return false;
   if (g.marginCall && side !== 'b') return false;
@@ -3772,18 +3837,28 @@ const ICON = {
 function glyph(icon) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICON[icon] + '"/></svg>';
 }
-function orderButton(button, choice, selected, key, open) {
+function orderButton(button, choice, selected, key, open, today) {
   const { buy, name, label, detail, reason } = choice;
-  const sub = reason || (selected ? '再点撤销' : open ? detail : '次日开盘');
+  const sub = reason || (selected ? '再点撤销' : open ? detail : today ? (choice.kind === 'sellOld' ? detail : '当日收盘') : '次日开盘');
   button.className = 'order ' + (buy ? 'buy' : 'sell');
   if (open) button.removeAttribute('aria-pressed');
   else button.setAttribute('aria-pressed', String(selected));
   button.toggleAttribute('data-blocked', !!reason);
   button.disabled = G.busy || !!reason;
-  button.title = reason || (selected ? '撤销委托' : (open ? '按今日开盘价' : '预选次日开盘委托') + ' · ' + name);
+  button.title = reason || (selected ? '撤销委托' : (open ? '按今日开盘价' : today ? '按今日收盘价' : '预选次日开盘委托') + ' · ' + name);
   button.innerHTML = glyph(selected ? 'check' : buy ? 'buy' : 'sell')
-    + '<span>' + (open ? name : label)
+    + '<span>' + (open || today ? name : label)
     + '<small>' + sub + '</small></span><kbd>' + key + '</kbd>';
+}
+// 开盘只引用竞价、昨收及此前已知的走势。收盘后才有当天的量价和形态。
+const JUDGE_TAGS = {
+  open: ['高开超预期','低开不及预期','平开待确认','跳空过前高','低开破支撑','开在均线上方',
+    '昨收 MACD 看好','昨收 MACD 走弱','昨收放量','大盘高开','大盘低开','按计划止损'],
+  close: ['放量突破','缩量回踩','冲高回落','探底回升','收盘站上均线','收盘跌破支撑',
+    'MACD 金叉','MACD 死叉','量能逐步放大','量能萎缩','止盈落袋','按计划止损'],
+};
+function judgmentSummary(j) {
+  return [j.view, ...(j.tags || []), j.text].filter(Boolean).join(' · ');
 }
 function initJudgments() {
   const dialog = $('judgeDialog'), view = $('judgeView'), tags = $('judgeTags');
@@ -3801,17 +3876,27 @@ function initJudgments() {
     }
   }
   choices(view, ['看涨', '看空', '观望']);
-  choices(tags, ['MACD 看好', 'MACD 走弱', '量能逐步放大', '量能萎缩', '突破压力位', '跌破支撑位',
-    '回踩企稳', '冲高回落', '纯感觉，说不清楚', '我在赌', '装死再看']);
   $('btnJudge').onclick = () => {
     const g = G.game;
-    if (!g || g.done || g.marginCall || G.busy) return;
+    if (!g || g.done || g.marginCall || closeFilled(g) || G.busy) return;
     const draft = g.judgment;
-    $('judgeTime').textContent = '第 ' + (g.idx - g.P + 1) + ' 天 · ' + (g.phase === 'open' ? '开盘' : '收盘') + '　仅标记本次操作或观望';
+    const open = g.phase === 'open', phase = open ? '开盘' : '收盘';
+    $('judgePhase').textContent = phase;
+    $('judgePhase').dataset.phase = g.phase;
+    $('judgeTime').textContent = '第 ' + (g.idx - g.P + 1) + ' 日 · ' + (open ? '依据昨收与今开，记录开盘时的想法。' : '全天走势已揭晓，单独记录收盘判断。');
+    $('judgeSave').textContent = '保存' + phase + '理由';
+    $('judgeText').placeholder = open ? '开盘时看到了什么？今天有什么计划？' : '收盘后，哪些走势印证或改变了你的判断？';
+    const morning = !open && g.judgments.find(j => j.idx === g.idx && j.phase === 'open');
+    $('judgeMorning').hidden = !morning;
+    $('judgeMorning').open = false;
+    $('judgeMorning').querySelector('p').textContent = morning ? judgmentSummary(morning) : '';
+    tags.replaceChildren();
+    choices(tags, [...JUDGE_TAGS[g.phase], '纯感觉，说不清楚','我在赌','装死再看']);
     for (const b of view.children) b.setAttribute('aria-pressed', draft?.view === b.textContent);
     for (const b of tags.children) b.setAttribute('aria-pressed', !!draft?.tags.includes(b.textContent));
     $('judgeText').value = draft?.text || '';
     dialog.showModal();
+    dialog.scrollTop = 0;
   };
   $('judgeCancel').onclick = () => dialog.close();
   $('judgeClear').onclick = () => {
@@ -3832,23 +3917,31 @@ function renderButtons() {
   const ticket = $('ticket'), note = $('trainNote'), receipt = $('fillReceipt');
   const open = g.phase === 'open';
   const filled = g.lastFillIdx === g.idx;
+  const today = closingNow(g), closed = closeFilled(g);
+  const available = sellableOn(g, g.idx);
+  const lockedShares = g.shares - available;
   const locked = g.lots.some(lot => lot.bIdx === g.idx);
   const last = fillIdxOf(g) === g.lastIdx;
   const options = orderOptions(g);
   const pending = [options.a, options.position].find(o => o.kind === g.order);
-  const showReceipt = open && filled && !g.done;
+  const showReceipt = (open && filled || closed) && !g.done;
+  $('orderTiming').hidden = open || closed || g.done || g.marginCall || g.idx >= g.lastIdx;
+  $('fillClose').setAttribute('aria-pressed', String(today));
+  $('fillNext').setAttribute('aria-pressed', String(!today));
+  $('fillClose').disabled = $('fillNext').disabled = !!G.busy;
   ticket.classList.toggle('receipted', showReceipt);
   ticket.classList.toggle('done', g.done);
   ticket.classList.toggle('pending', !!pending);
   $('sessionIcon').setAttribute('d', g.done ? ICON.check : open ? ICON.open : ICON.close);
-  $('sessionTitle').textContent = g.done ? '训练完成' : open ? '开盘交易' : '收盘委托';
-  $('fillTime').textContent = g.done ? '' : open ? (filled ? '已成交' : '即时成交') : '次日开盘成交';
+  $('sessionTitle').textContent = g.done ? '训练完成' : open ? '开盘交易' : closed ? '收盘交易' : '收盘';
+  $('fillTime').textContent = g.done ? '' : showReceipt ? '已成交' : open ? '即时成交' : g.marginCall ? '等待强平' : '阶段结束';
   const judge = $('btnJudge');
-  judge.hidden = g.done || g.marginCall;
+  judge.hidden = g.done || g.marginCall || closed;
   judge.disabled = G.busy;
   judge.classList.toggle('active', !!g.judgment);
-  judge.textContent = g.judgment ? '✓ ' + (g.judgment.view || '已记') : '记理由';
-  judge.title = g.judgment ? '编辑判断理由' : '判断理由（选填）';
+  const reasonLabel = open ? '开盘理由' : '收盘理由';
+  judge.textContent = (g.judgment ? '✓ ' : '') + reasonLabel;
+  judge.title = g.judgment ? '编辑' + reasonLabel + ' · ' + judgmentSummary(g.judgment) : reasonLabel + '（选填）';
   end.textContent = level.exit;
   end.disabled = G.busy || !canBail(g);
   end.title = g.order ? '先撤销已选委托' : canBail(g) ? (open ? '按开盘价结算' : '按收盘价结算')
@@ -3865,15 +3958,25 @@ function renderButtons() {
     note.textContent = '本局记录已保存，可在复盘中回看买卖点。';
     return;
   }
-  orderButton(A, options.a, g.order === options.a.kind, '←', open);
-  orderButton(size, options.position, g.order === options.position.kind, '↑', open);
+  orderButton(A, options.a, g.order === options.a.kind, '←', open, today);
+  orderButton(size, options.position, g.order === options.position.kind, '↑', open, today);
   if (showReceipt) {
-    const count = locked ? g.lots.at(-1).shares : g.trades.at(-1).shares;
-    receipt.innerHTML = glyph('check') + (locked ? '买入 ' : '卖出 ') + count.toLocaleString() + ' 股 · 开盘已成交';
+    const sale = g.trades.at(-1);
+    const sold = sale?.sIdx === g.idx && sale.sPhase === g.phase;
+    const count = sold ? sale.shares : g.lots.at(-1).shares;
+    receipt.innerHTML = glyph('check') + (sold ? '卖出 ' : '买入 ') + count.toLocaleString() + ' 股 · ' + (open ? '开盘' : '收盘') + '已成交';
   }
   let tip = level.hints[open ? 0 : 1];
-  if (pending) tip = '已选' + pending.name + '。可改选，或再点一次撤销。';
-  else if (showReceipt) tip = locked ? '今天买入的股票次日可卖。先看收盘，再决定明天的操作。' : level.hints[2];
+  if (pending) {
+    const amount = pending.buy ? '' : ' ' + sellQuantity(g,fillIdxOf(g),pending.kind === 'sellHalf',pending.kind === 'sellOld').toLocaleString() + ' 股';
+    tip = '已选' + pending.name + amount + '，按' + (today ? '当日收盘价' : '次日开盘价') + '成交。再点可撤销。';
+  }
+  else if (closed) tip = locked ? '今日买入的 ' + lockedShares.toLocaleString() + ' 股已锁定，下个交易日可卖。' : '收盘已成交，进入次日后可继续交易。';
+  else if (showReceipt) tip = locked ? (available ? '收盘时还可卖出 ' + available.toLocaleString() + ' 股旧仓。' : '今日买入的股票次日可卖。') : level.hints[2];
+  else if (!open && locked && available) tip = today
+    ? '旧仓可卖 ' + available.toLocaleString() + ' 股，今天买入的 ' + lockedShares.toLocaleString() + ' 股已锁定。'
+    : '切到「当日收盘」可卖旧仓 ' + available.toLocaleString() + ' 股。今日买入部分次日可卖。';
+  else if (today) tip = locked ? '今日买入的股票已锁定，切到「次日开盘」可委托卖出。' : '按今天收盘价模拟成交，不模拟排队。买入部分次日可卖。';
   else if (last) tip = '阶段末只可卖出旧仓。收盘后可选择续期或结算。';
   else if (locked) tip = '今日买入 ' + g.lots.at(-1).shares.toLocaleString() + ' 股，最早次日开盘可卖。';
   else if (filled && g.shares) tip = '今日已减仓。剩余持仓可委托次日开盘卖出。';
@@ -3883,7 +3986,7 @@ function renderButtons() {
   if (g.marginCall) tip = '已触发强平，次日开盘将优先卖出并结算。跳空可能扩大损失。';
   note.classList.toggle('risk', g.marginCall);
   if (note.textContent !== tip) note.textContent = tip;
-  const next = g.marginCall ? '执行强平' : pending ? '确认委托' : open ? '看收盘' : '下一日开盘';
+  const next = g.marginCall ? '执行强平' : pending ? (today ? '确认收盘成交' : '确认次日委托') : open ? '看收盘' : '下一日开盘';
   const context = g.marginCall ? '下个开盘' : pending ? pending.name : open ? (g.shares ? '持有' : '观望') : (g.shares ? level.hold : level.wait);
   B.disabled = !!G.busy;
   B.innerHTML = '<span>' + context + '</span><b>' + next + '</b>' + glyph('forward');
@@ -3901,7 +4004,7 @@ function doAct(side) {
   const wasOpen = g.phase === 'open', submitted = g.order;
   if (!takeAction(g, side)) return;
   if (g.done) { G.hover = -1; finalizeRound(); return; }
-  if (wasOpen === (g.phase === 'open')) {
+  if (wasOpen === (g.phase === 'open') && !closeFilled(g)) {
     // 预选时手机可能还停在一根较早的 K 线上，切回当前交易日。
     if (G.hover !== -1) { G.hover = -1; renderAll(); }
     else renderButtons();
@@ -3910,6 +4013,7 @@ function doAct(side) {
   G.hover = -1;
   g.missed = !!submitted && g.lastFillIdx !== g.idx;
   renderAll();
+  if (closeFilled(g)) return;
   if (g.idx >= g.lastIdx && maybeShowStage()) return;
   animateCurrent();
 }
@@ -4080,6 +4184,7 @@ function replayActions(f) {
     actions.push((f.before ? '加仓 ' : '买入 ') + qty(buy) + ' · ¥' + fmt(f.buys[0].bPrice));
   }
   for (const t of f.sales) actions.push('卖出 ' + qty(t.shares) + ' · ¥' + fmt(t.sPrice));
+  if (!f.open && actions.length && !f.finish) actions[0] = '收盘成交 · ' + actions[0];
   if (f.missed) actions.unshift('昨收委托未成交');
   else if (f.ordered && !f.forced && actions.length) actions[0] = '委托成交 · ' + actions[0];
   if (f.order) {
@@ -4116,7 +4221,7 @@ function seekReplay(step, play = false) {
     : f.finish && rec.interest > 0 ? '已付利息 ¥' + money(rec.interest) : '';
   const j = f.judgment;
   $('replayNote').hidden = !j;
-  $('replayView').textContent = '当时的判断' + (j?.view ? ' · ' + j.view : '');
+  $('replayView').textContent = (f.open ? '开盘理由' : '收盘理由') + (j?.view ? ' · ' + j.view : '');
   $('replayReason').textContent = [...(j?.tags || []), j?.text].filter(Boolean).join(' · ');
   $('replaySignal').textContent = f.signal ? (f.open ? '开局前夕' : '收盘') + '陪练 · ' + signalText(f.signal) : '';
   $('replayAction').parentElement.scrollTop = 0;
@@ -4224,15 +4329,33 @@ function renderJudgments(g, judgments = []) {
   $('repJudgeSec').hidden = !judgments.length;
   if (!judgments.length) return;
   $('repJudgeCount').textContent = judgments.length + ' 次 · 价格为判断时的股价';
-  for (const { idx, phase, action, view, tags, text } of judgments) {
+  const filters = $('repJudgeFilters');
+  for (const b of filters.children) {
+    const key = b.dataset.phase;
+    const count = key === 'all' ? judgments.length : judgments.filter(j => j.phase === key).length;
+    b.textContent = ({all:'全部',open:'开盘',close:'收盘'})[key] + ' ' + count;
+    b.disabled = !count;
+    b.setAttribute('aria-pressed', String(key === 'all'));
+    b.onclick = () => {
+      for (const other of filters.children) other.setAttribute('aria-pressed', String(other === b));
+      for (const item of list.children) item.hidden = key !== 'all' && item.dataset.phase !== key;
+      list.scrollTop = 0;
+    };
+  }
+  for (const { idx, phase, action, view, tags, text, atClose } of judgments) {
     const bar = g.R.b[idx];
     if (!bar) continue;
     const open = phase === 'open';
     const row = document.createElement('article'), head = document.createElement('header');
     const time = document.createElement('span'), intent = document.createElement('span');
-    time.textContent = '第 ' + (idx - g.P + 1) + ' 天 · ' + bar[0] + (open ? ' 开盘 ' : ' 收盘 ') + fmt(bar[open ? 1 : 2]);
+    row.dataset.phase = phase;
+    const badge = document.createElement('b');
+    badge.className = 'judge-phase';
+    badge.dataset.phase = phase;
+    badge.textContent = open ? '开盘' : '收盘';
+    time.append(badge, '第 ' + (idx - g.P + 1) + ' 日 · ' + bar[0] + ' · ¥' + fmt(bar[open ? 1 : 2]));
     const overnight = !open && ['全仓买入','半仓买入','加到满仓','全部卖出','减仓一半'].includes(action);
-    intent.textContent = overnight ? action + ' · 次日成交' : action;
+    intent.textContent = atClose ? action + ' · 当日收盘成交' : overnight ? action + ' · 次日开盘成交' : action;
     head.append(time, intent);
     const jump = document.createElement('button');
     jump.type = 'button';
@@ -4338,9 +4461,9 @@ function openReport(g, rec, fromHist) {
     const entries = tradeEntries(t);
     return `<tr>
       <td>${i + 1}</td>
-      <td class="l">${entries.map(e => e.bDate).join('<br>')}</td>
+      <td class="l">${entries.map(e => fillLabel(e.bDate,e.bPhase)).join('<br>')}</td>
       <td>${entries.map(e => fmt(e.bPrice)).join('<br>')}</td>
-      <td class="l">${t.sDate}</td><td>${fmt(t.sPrice)}</td>
+      <td class="l">${fillLabel(t.sDate,t.sPhase)}</td><td>${fmt(t.sPrice)}</td>
       <td>${t.shares != null ? t.shares.toLocaleString() : '—'}</td>
       <td>${t.hold} 日</td>
       <td class="${cls(per)}">${(per >= 0 ? '+' : '') + pctS(per)}<i class="per">/日</i></td>
@@ -4878,7 +5001,7 @@ function drawShareCard(g, rec) {
   ctx.textAlign = 'left'; ctx.fillStyle = muted; ctx.font = `13px ${F}`;
   ctx.fillText('超额收益 = 策略 − 同期个股持有  ·  基准 = 同期上证指数', 48, 1206);
   ctx.fillStyle = dim; ctx.font = `12px ${F}`;
-  ctx.fillText('T+1 · 开盘可交易 · 收盘委托次日开盘成交 · 佣金万3（最低5元）＋印花税万5', 48, 1235);
+  ctx.fillText('T+1 · 开盘与收盘均可模拟交易 · 佣金万3（最低5元）＋印花税万5', 48, 1235);
   ctx.fillText('仅供练习娱乐 · 行情来自腾讯', 48, 1264);
   ctx.textAlign = 'right'; ctx.fillStyle = '#9fb3d1'; ctx.font = `12px ${FM}`;
   ctx.fillText(`股神模拟器  v${VER}`, W - 48, 1264);
@@ -4892,6 +5015,12 @@ function bindEvts() {
   $('btnA').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('a'); });
   $('btnB').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('b'); });
   $('btnPosition').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('position'); });
+  for (const id of ['fillClose','fillNext']) $(id).onclick = () => {
+    const g = G.game;
+    if (!g || G.busy || !setOrderTiming(g,id === 'fillClose')) return;
+    G.hover = -1;
+    renderAll();
+  };
   $('btnEnd').addEventListener('click', () => {
     const g = G.game;
     if (g && g.done) { if (G.lastRec) openReport(g, G.lastRec, false); return; }
@@ -5089,8 +5218,8 @@ function bindEvts() {
     const rec = REP.rec; if (!rec) return;
     const txt = `${rec.name} ${rec.code} ${rec.start}~${rec.end} 策略${pctS(rec.ret)} 持有${pctS(rec.bh)} 基准${pctS(rec.bench)} 超额vs个股${pctS(rec.ret - rec.bh)}\n` +
       rec.trades.map((t, i) => {
-        const buys = tradeEntries(t).map(e => `${e.bDate}@${fmt(e.bPrice)}`).join(' + ');
-        return `#${i + 1} ${buys} → ${t.sDate}@${fmt(t.sPrice)} ${pctS(t.ret)}`;
+        const buys = tradeEntries(t).map(e => `${fillLabel(e.bDate,e.bPhase)}@${fmt(e.bPrice)}`).join(' + ');
+        return `#${i + 1} ${buys} → ${fillLabel(t.sDate,t.sPhase)}@${fmt(t.sPrice)} ${pctS(t.ret)}`;
       }).join('\n');
     try { await navigator.clipboard.writeText(txt); $('repSaved').textContent = '已复制到剪贴板'; }
     catch (e) { alert(txt); }
