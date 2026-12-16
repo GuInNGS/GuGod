@@ -606,6 +606,10 @@
   .ticket button:enabled:active{transform:scale(.978)}
   .ticket .train-note{display:flex;align-items:center;margin:0;line-height:1.5;color:#bacec4;
     padding:6px 0;font-size:13px;min-height:54px}
+  .ticket .train-note:has(#btnExtend:not([hidden])){gap:10px;justify-content:space-between;padding-block:4px}
+  #btnExtend{flex:none;min-height:42px;padding:0 12px;border:1px solid #ab945b91;border-radius:9px;
+    color:var(--gold);font-size:13px;font-weight:600;background:#d4ad6014;touch-action:manipulation}
+  #btnExtend:hover,#btnExtend:focus-visible{background:#d4ad6029;border-color:var(--gold)}
   #fillReceipt{gap:10px;color:#c8ead8;font-weight:600;font-size:14px}
   #fillReceipt svg{color:#62ddaa}
   .receipted .order-row,.done #btnEnd,.done #btnPosition{display:none}
@@ -1218,7 +1222,7 @@
               <span class="lg"><i class="dot" style="background:#ef4444"></i>MACD柱</span>
             </div>
             <p>开盘和收盘各可交易一次。买卖按当前时点价格立即模拟成交。点「看收盘」或「下一日开盘」只推进行情。</p>
-            <p>卖出以今日可卖股数为准，减半按可卖量的一半向下取整到百股。今天买的股票明天才能卖。阶段最后一天只可卖出旧仓。</p>
+            <p>卖出以今日可卖股数为准，减半按剩余可卖股数的一半向下取整到百股。今天买的股票明天才能卖。阶段末可在开盘或收盘续期，续期后仍能按当前价格交易。</p>
             <p>筹码为近 60 个交易日的量价估算。红色为获利，绿色为套牢，灰色为平价，金色虚线为平均成本。开盘使用昨收分布和今日开盘价。</p>
             <p>下方可切换副图。<span class="mouse-tip">滚轮缩放 · 双击复位</span><span class="touch-tip">双指缩放</span></p>
             <p class="keyboard-tip"><kbd>← / A</kbd> 买卖　<kbd>↑ / W</kbd> 调仓　<kbd>→ / D</kbd> 推进行情</p>
@@ -1301,7 +1305,10 @@
           <button id="btnPosition" class="order" type="button" aria-keyshortcuts="ArrowUp W"></button>
         </div>
         <div id="fillReceipt" role="status" hidden></div>
-        <p class="train-note" id="trainNote" aria-live="polite"></p>
+        <div class="train-note">
+          <span id="trainNote" aria-live="polite"></span>
+          <button id="btnExtend" type="button" aria-keyshortcuts="R" title="续期并停在本日开盘（R）" hidden></button>
+        </div>
         <button id="btnB" class="advance" type="button" aria-keyshortcuts="ArrowRight D"></button>
       </section>
     </aside>
@@ -2417,7 +2424,7 @@ function initAdvisers() {
    收盘、量能、MACD。开盘时可直接按当天开盘价下单，也可以点「看收盘」揭晓整天。
    开盘与收盘都是独立决策点，每个时点最多成交一笔，均只按当前价格成交。
    按批次判断今日可卖股数。全卖和减半都以当前剩余可卖股数为基数。
-   阶段最后一天禁止买入，可以卖出旧仓。退出时按结算时点平仓。
+   阶段末未续期时只可卖出旧仓。续期只延长交易窗口，仍在当前时点决策。
    ---------------------------------------------------------- */
 function createGame(R, base) {
   const P = R.P || PRE_BARS;
@@ -2663,14 +2670,18 @@ function revealDay(g) {
   endOfDecision(g);
   return true;
 }
-/** 阶段末续期：+30 个交易日；最后一段不足 30 就直接续到数据尽头 */
+function extensionDays(g) {
+  if (g.done || g.marginCall || g.idx !== g.lastIdx) return 0;
+  return Math.max(0, Math.min(STAGE_DAYS, g.maxL-g.L));
+}
+// 无论开盘还是收盘，续期只延长窗口。保持当天价格、可卖股数和理由，等玩家显式推进。
 function extendStage(g) {
-  if (g.done || g.idx !== g.lastIdx || g.phase !== 'close') return false;
-  if (g.L >= g.maxL) return false;
-  g.L = Math.min(g.L + STAGE_DAYS, g.maxL);
+  const extra = extensionDays(g);
+  if (!extra) return false;
+  g.L += extra;
   g.lastIdx = g.P + g.L - 1;
   g.stage = (g.stage || 1) + 1;
-  return nextOpen(g);
+  return true;
 }
 function gameSettle(g, bail = false) {
   if (g.done) return g.result;
@@ -2818,7 +2829,8 @@ function buildRecord(g) {
     judgments: g.judgments,
     signals: g.signals ? getSignals(g) : [],
     rid: g.rid, code: R.c, name: R.n, len: g.L,
-    stages: g.stage || 1,
+    // 续期当天就提前结束，尚未进入下一阶段的第一个交易日。
+    stages: Math.min(g.stage || 1, Math.ceil(g.L / STAGE_DAYS)),
     exit: g.exit || null,      // {type:'bail',date,day}=中途溜了换股；null=打完整局
     start: R.b[g.P][0], end: R.b[g.lastIdx][0], benchName: R.ix,
     ret: r.ret, bh: r.bh, bench: r.bench, benchStart: r.benchStart, excess: r.excess, bhExcess: r.bhExcess,
@@ -3725,6 +3737,7 @@ function fxFrame(t) {
 
 /* ---------------- 版本日志与开局设置 ---------------- */
 const RELEASES = [
+  ['2.6.2', '续期不跳日', '2026-12-17', '阶段末可在开盘或收盘续期。续期后保留当前价格、可卖股数和判断理由，点「下一日开盘」才进入下一个交易日。'],
   ['2.6.1', '分段复盘', '2026-12-17', '修复续期结算图混入后续行情的问题。多阶段对局可切换每 30 日的日线，开盘、收盘同向成交显示次数，分批卖出不重复计算买点。'],
   ['2.6.0', '筹码分布', '2026-12-16', '训练与回放新增筹码估算。查看主峰、平均成本、获利占比与 90% 成本区间，支持沿 K 线回看历史分布。开盘沿用昨收分布，收盘后才计入当天量价。'],
   ['2.5.1', '重新出发', '2026-12-16', '重置账户时可保留历史或连同复盘、统计和账户归档一起清空，支持先导出 JSON。选股条件、回放选局和倍速改用自定义菜单，手机上可展开查看详情。'],
@@ -3773,9 +3786,9 @@ const RULES = [
   ['开盘交易', '看到今天开盘行情再决定，买卖按当前开盘价成交。开盘成交或点「看收盘」后揭晓当日走势。'],
   ['收盘交易', '直接按当日收盘价模拟成交，不模拟排队和流动性。点「下一日开盘」只推进时间，等看到新一天的开盘行情再下单。开盘、收盘各可成交一笔。'],
   ['今日可卖', '每个交易日解锁此前买入的股票，扣除今天已经卖出的股数。今天买入的部分次日才可卖。卖出按钮显示实际股数，减半按今日剩余可卖量的一半向下取整到百股。'],
-  ['键盘与图表', '← 买卖，↑ 调仓，→ 看收盘或进入下一日开盘。可切换成交量、MACD、上证与筹码。滚轮或双指缩放图表。'],
+  ['键盘与图表', '← 买卖，↑ 调仓，→ 看收盘或进入下一日开盘。阶段末开盘按 R 可续期。可切换成交量、MACD、上证与筹码。滚轮或双指缩放图表。'],
   ['资金与费用', '模拟账户从 10 万元起步，跨局延续。买卖按 100 股取整，每笔佣金万分之三，最低 5 元。卖出另收万分之五印花税。'],
-  ['结算与复盘', '阶段末可继续最多 30 个交易日。提前退出按当前时点结算，当天已成交且仍持仓时需等到次日。复盘中可对比同期持有收益和最大回撤。'],
+  ['结算与复盘', '阶段末可在开盘或收盘续期，最多增加 30 个交易日。续期后停在当前时点，仍可买卖。未续期时只能卖出旧仓。当天已成交且仍持仓时需等到次日才能提前退出。'],
   ['逐局回放', '有本机记录后，在首页点「回放」选局，或从复盘记录与结算页直接打开。空格播放或暂停，左右键逐步查看，按住 Shift 配合左右键跳转关键点。回放只读，交易和账户不受影响。'],
 ];
 function showInfo(type) {
@@ -4316,7 +4329,7 @@ function orderOptions(g) {
     if (g.done) reason = '本局已结算';
     else if (g.marginCall) reason = '已触发强平';
     else if (!canFill(g)) reason = '本次交易已结束';
-    else if (buy && !canBuy(g)) reason = '阶段末禁止买入';
+    else if (buy && !canBuy(g)) reason = extensionDays(g) ? '续期后可买入' : '最后一天禁买';
     else if (buy && !qty) reason = '资金不足一手';
     else if (!buy && !available) reason = '今日可卖 0 股';
     else if (!buy && !qty) reason = '减半不足一手';
@@ -4438,6 +4451,11 @@ function renderButtons() {
   const available = sellableOn(g);
   const locked = g.shares - available;
   const showReceipt = closed && !g.done;
+  const extra = open ? extensionDays(g) : 0;
+  const extend = $('btnExtend');
+  extend.hidden = !extra;
+  extend.disabled = !extra || G.busy;
+  if (extra) extend.textContent = `续期 ${extra} 天`;
   ticket.classList.toggle('receipted', showReceipt);
   ticket.classList.toggle('done', g.done);
   $('sessionIcon').setAttribute('d', g.done ? ICON.check : open ? ICON.open : ICON.close);
@@ -4476,13 +4494,14 @@ function renderButtons() {
   }
   let tip = level.hints[open ? 0 : 1];
   if (g.marginCall) tip = '已触发强平，次日开盘将优先卖出并结算。跳空可能扩大损失。';
-  else if (g.idx === g.lastIdx) tip = '阶段末只可卖出旧仓。收盘后可选择续期或结算。';
+  else if (extra) tip = '现在续期可按开盘价交易，也可等收盘再决定。';
+  else if (g.idx === g.lastIdx) tip = '已是最后一个交易日，可卖出旧仓，收盘结算。';
   else if (locked) tip = availabilityText(g.shares, available);
   else if (closed) tip = '收盘已成交。进入下一日，看到开盘行情后再决定。';
   else if (g.shares) tip = availabilityText(g.shares, available) + '。按当前' + (open ? '开盘' : '收盘') + '价成交。';
   else if (options.a.reason) tip = '可用资金不足一手，本次无法买入。';
   else if (!open && g.lastFillIdx === g.idx) tip = '开盘已全部卖出。现在买入按收盘价成交，明天可卖。';
-  note.classList.toggle('risk', g.marginCall);
+  note.parentElement.classList.toggle('risk', g.marginCall);
   if (note.textContent !== tip) note.textContent = tip;
   const next = g.marginCall ? '执行强平' : open ? '看收盘' : '下一日开盘';
   const context = g.marginCall ? '下个开盘' : closed ? '继续' : g.shares ? level.hold : level.wait;
@@ -4499,6 +4518,7 @@ function doAct(side) {
     else if (side === 'a' && G.lastRec) openReport(g, G.lastRec, false);
     return;
   }
+  if (side === 'extend' && g.phase === 'open') { stageContinue(); return; }
   if (!takeAction(g, side)) return;
   if (g.done) { G.hover = -1; finalizeRound(); return; }
   Cloud.changed();
@@ -4521,14 +4541,13 @@ function showStage() {
   hideSplash();
   const g = G.game;
   const p = pnlOf(g);
-  const canGo = g.L < g.maxL;
-  $('stageTag').textContent = `第 ${g.stage} 阶段结束 · ${g.L} 个交易日`;
-  $('stageTitle').textContent = `${g.L} 天走完了。`;
-  const extra = Math.min(30, g.maxL - g.L);
-  $('stageText').textContent = canGo ? levelOf(g).stage : '这段历史行情已经走完，可以结算并查看复盘。';
-  $('stageGo').disabled = !canGo;
-  $('stageGo').innerHTML = canGo ? `继续 ${extra} 天 <kbd>←</kbd>` : '没有更多数据了';
-  $('stageNote').textContent = `${!canGo && g.R.short ? '这段行情已走到数据尽头，将按最新一根结算 · ' : ''}退出按当前收盘价平仓 · 当前 ${g.shares > 0
+  const extra = extensionDays(g);
+  $('stageTag').textContent = `第 ${g.stage} 阶段 · 第 ${g.L} 日收盘`;
+  $('stageTitle').textContent = extra ? '续期还是结算？' : '已到最后一个交易日';
+  $('stageText').textContent = extra ? `续期后停在第 ${g.L} 日收盘，可按当前收盘价交易。\n${levelOf(g).stage}` : '这段历史行情已经走完，可以结算并查看复盘。';
+  $('stageGo').disabled = !extra;
+  $('stageGo').innerHTML = extra ? `续期 ${extra} 天 <kbd>←</kbd>` : '没有更多数据了';
+  $('stageNote').textContent = `退出按当前收盘价平仓 · 当前 ${g.shares > 0
     ? '持仓 ' + g.shares.toLocaleString() + ' 股（' + pctS(p) + '）' : '空仓'}`;
   STAGE.open = true;
   $('stage').classList.remove('hidden');
@@ -4541,14 +4560,13 @@ function hideStage() {
 }
 function stageContinue() {
   const g = G.game; if (!g) return;
-  const oldLength = g.L;
+  const day = g.idx - g.P + 1;
   if (!extendStage(g)) return;
-  hideStage();
+  if (STAGE.open) hideStage();
   G.hover = -1;
-  if (g.done) { finalizeRound(); return; }
   Cloud.changed();
   renderAll();
-  showSplash(`第 ${g.stage} 阶段 · 续期 ${g.L - oldLength} 天`);
+  showSplash(`已续至第 ${g.L} 日 · 当前第 ${day} 日${g.phase === 'open' ? '开盘' : '收盘'}`);
 }
 function stageExit() {
   if (!STAGE.open) return;
@@ -5513,6 +5531,7 @@ function bindEvts() {
   $('btnA').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('a'); });
   $('btnB').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('b'); });
   $('btnPosition').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('position'); });
+  $('btnExtend').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('extend'); });
   $('btnEnd').addEventListener('click', () => {
     const g = G.game;
     if (g && g.done) { if (G.lastRec) openReport(g, G.lastRec, false); return; }
@@ -5732,7 +5751,7 @@ function bindEvts() {
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
     const k = e.key;
-    if (e.repeat && ['arrowup','arrowleft','arrowright','a','w','d',' ','enter'].includes(k.toLowerCase())) {
+    if (e.repeat && ['arrowup','arrowleft','arrowright','a','w','d','r',' ','enter'].includes(k.toLowerCase())) {
       e.preventDefault(); return;
     }
     const isSpace = k === ' ' || k === 'Spacebar';
@@ -5765,7 +5784,8 @@ function bindEvts() {
     }
     if ($('trainView').classList.contains('hidden')) return;
     if (isSpace) { if (G.game && G.game.done) newRound(); return; }
-    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); doAct('a'); }
+    if ((k === 'r' || k === 'R') && !$('btnExtend').hidden) { e.preventDefault(); doAct('extend'); }
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); doAct('a'); }
     else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); doAct('b'); }
     else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
       e.preventDefault(); doAct('position');   // doAct内部已过滤无效仓位动作

@@ -156,6 +156,10 @@ test('倒数第二日收盘可买，末日开盘仍可卖出旧仓并续期', ()
   assert.equal(takeAction(g, 'b'), false);
   assert.ok(extendStage(g));
   assert.ok(takeAction(g, 'a'));
+  assert.equal(g.lots[0].bIdx,g.P+1);
+  assert.equal(g.lots[0].bPhase,'close');
+  assert.equal(g.lots[0].bPrice,g.R.b[g.P+1][2]);
+  assert.equal(sellableOn(g),0);
 });
 
 for (const kind of ['buyHalf', 'buy']) {
@@ -234,15 +238,17 @@ test('半仓加满后锁住当日新仓，跨日减半按 FIFO 分摊费用', ()
   }
 });
 
-test('末日禁买，续期后可交易，最终收盘按旧仓结算', () => {
+test('未续期的阶段末禁买，续期后可按本日收盘价交易，最终按旧仓结算', () => {
   const g = game(2);
   revealDay(g);
   assert.equal(canBuy(g), true);
-  gameAct(g, 'wait');
   assert.equal(extendStage(g), false);
+  gameAct(g, 'wait');
   assert.equal(canBuy(g), false);
   revealDay(g);
   assert.ok(extendStage(g));
+  assert.equal(g.phase,'close');
+  assert.equal(g.idx,g.P+1);
   assert.ok(gameAct(g, 'buy'));
   while (g.idx < g.lastIdx) {
     assert.ok(gameAct(g, 'hold'));
@@ -568,7 +574,12 @@ test('续期首日开盘检查强平，阶段末触发风险按收盘结算', ()
     gameAct(g,'buy');
     gameAct(g,'hold');
     revealDay(g);
-    if (late) assert.ok(extendStage(g));
+    if (late) {
+      assert.ok(extendStage(g));
+      assert.equal(g.done,false);
+      assert.equal(g.phase,'close');
+      assert.ok(takeAction(g,'b'));
+    }
     assert.equal(g.done,true);
     assert.equal(g.forced,true);
     assert.equal(g.trades[0].sPrice,9.6);
@@ -711,22 +722,122 @@ const { buildReplay, replayView, replayJump, replayActions } = engine;
 const { reportChartView, tradePins, pinBadges } = engine;
 
 // 预热 60 日，首局 30 日，行情还可以向后延续。只用虚构量价和订单。
-function reportGame(days = 90, available = 347) {
+function trainingGame(available = 347) {
   const b = [];
   for (let t = Date.UTC(2017,1,10); b.length < 60+available; t += 864e5) {
     const dt = new Date(t), date = dt.toISOString().slice(0,10);
     if ([0,6].includes(dt.getUTCDay()) || ['2017-05-29','2017-05-30'].includes(date)) continue;
     b.push([date,10,10.2,10.6,9.8,100]);
   }
-  const g = createGame({ c:'test', P:60, L:30, b, is:b.map(()=>3000) });
+  return createGame({ c:'test', P:60, L:30, b, is:b.map(()=>3000) });
+}
+
+function reportGame(days = 90, available = 347) {
+  const g = trainingGame(available);
   for (let day=1; day<=days; day++) {
     const action = [1,29,59,67].includes(day) ? 'buy' : [4,31,61,90].includes(day) ? 'sell' : 'wait';
     assert.ok(gameAct(g,action));
-    if (day < days) assert.ok(day%30 === 0 ? extendStage(g) : engine.nextOpen(g));
+    if (day < days) {
+      if (day%30 === 0) assert.ok(extendStage(g));
+      assert.ok(engine.nextOpen(g));
+    }
   }
   assert.ok(gameSettle(g,days < g.L));
   return g;
 }
+
+test('第 30 日开盘续期不揭晓收盘，开盘加仓后收盘只可卖出昨日持仓',()=>{
+  const g = trainingGame(), i = g.lastIdx;
+  g.idx = i-1;
+  assert.ok(gameAct(g,'buyHalf'));
+  const old = g.shares;
+  assert.ok(engine.nextOpen(g));
+  g.R.b[i][1] = 8;
+  g.judgment = {view:'看涨',tags:[],text:'开盘加仓'};
+  assert.ok(extendStage(g));
+  assert.equal(extendStage(g),false);
+  assert.equal(g.L,60);
+  assert.equal(g.idx,i);
+  assert.equal(g.phase,'open');
+  assert.equal(g.judgments.length,0);
+  assert.equal(g.judgment.text,'开盘加仓');
+  assert.ok(takeAction(g,'position'));
+  const added = g.shares-old;
+  assert.notEqual(added,old);
+  assert.equal(g.lots.at(-1).bPrice,8);
+  assert.equal(g.judgments[0].phase,'open');
+  assert.equal(g.phase,'close');
+  assert.equal(orderOptions(g).a.shares,old);
+  assert.ok(takeAction(g,'a'));
+  assert.equal(g.trades[0].sIdx,i);
+  assert.equal(g.trades[0].sPhase,'close');
+  assert.equal(g.shares,added);
+  assert.equal(sellableOn(g),0);
+  assert.equal(canBail(g),false);
+  assert.ok(takeAction(g,'b'));
+  assert.equal(g.idx,i+1);
+  assert.equal(g.phase,'open');
+  assert.equal(sellableOn(g),added);
+});
+
+test('第 30 和 60 日收盘续期均保留当日理由与成交价，只有主动推进才解锁 T+1',()=>{
+  const g = trainingGame();
+  for (let day=1;day<=60;day++) {
+    assert.ok(revealDay(g));
+    if (day%30 === 0) {
+      const i = g.idx;
+      g.judgment={view:'看涨',tags:[],text:'收盘买入'};
+      const prior = JSON.stringify([g.cash,g.eq,g.trades,g.judgment,g.judgments]);
+      assert.ok(extendStage(g));
+      assert.equal(g.L,day+30);
+      assert.equal(g.idx,i);
+      assert.equal(g.phase,'close');
+      assert.equal(JSON.stringify([g.cash,g.eq,g.trades,g.judgment,g.judgments]),prior);
+      assert.ok(takeAction(g,'position'));
+      assert.equal(g.lots.at(-1).bPrice,g.R.b[i][2]);
+      assert.equal(g.lots.at(-1).bIdx,i);
+      assert.equal(g.judgments.at(-1).phase,'close');
+      assert.equal(g.judgments.at(-1).idx,i);
+      assert.equal(g.judgments.at(-1).atClose,true);
+      assert.equal(takeAction(g,'a'),false);
+      assert.equal(g.eq.length,day);
+    }
+    assert.ok(takeAction(g,'b'));
+    assert.equal(g.idx,g.P+day);
+    assert.equal(g.phase,'open');
+    assert.equal(sellableOn(g),g.shares);
+  }
+  assert.ok(gameSettle(g,true));
+  const tape=buildReplay(buildRecord(g));
+  assert.deepEqual(Array.from(tape.pins.filter(p=>p.buy),p=>p.step),[59,119]);
+});
+
+test('可用行情不足一阶段时按剩余天数续期，最后一个交易日不可再延长或买入',()=>{
+  const g = trainingGame(31);
+  g.idx=g.lastIdx;
+  assert.ok(revealDay(g));
+  assert.ok(extendStage(g));
+  assert.equal(g.L,31);
+  assert.ok(gameAct(g,'buy'));
+  assert.ok(engine.nextOpen(g));
+  assert.equal(extendStage(g),false);
+  assert.equal(canBuy(g),false);
+  assert.ok(revealDay(g));
+  assert.equal(extendStage(g),false);
+  assert.ok(gameSettle(g));
+  assert.equal(g.trades[0].hold,1);
+});
+
+test('续期当天立即提前退出，不虚增已参与的阶段数',()=>{
+  const g = trainingGame();
+  g.idx=g.lastIdx;
+  assert.ok(extendStage(g));
+  assert.ok(gameSettle(g,true));
+  const rec = buildRecord(g);
+  assert.equal(rec.stages,1);
+  assert.equal(rec.len,30);
+  assert.equal(rec.exit.phase,'open');
+});
 
 test('续至 90 日后，现场结算和旧档在桌面及手机均显示整局日线，后续行情不参与绘图',()=>{
   const g = reportGame(), r = buildRecord(g);
@@ -1013,7 +1124,8 @@ test('单步退出、续期、空仓观望、关键点跳转和无数据旧局',
   g.judgment = {view:'观望',tags:[],text:''};
   revealDay(g);
   assert.ok(extendStage(g));
-  revealDay(g);
+  assert.ok(takeAction(g,'b'));
+  assert.ok(revealDay(g));
   gameSettle(g,true);
   const p = buildReplay(archive(g));
   assert.equal(p.frames.length,6);
