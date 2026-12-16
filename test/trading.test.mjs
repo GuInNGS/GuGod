@@ -250,19 +250,34 @@ test('未上市区间是有效的空响应，接口异常才需要重试', () =>
 test('备用行情脚本兼容变量赋值和回调，成功即清理', async () => {
   const data = { code: 0, data: { sh600000: { qfqday: [['2020-01-02', 10]] } } };
   for (const format of ['assign', 'callback']) {
-    const window = {};
+    const window = {
+      addEventListener(name,fn) { this[name]=fn; },
+      removeEventListener(name) { delete this[name]; },
+    };
     let requests = 0, removed = 0;
-    const document = {
-      createElement: () => ({ remove() { removed++; } }),
+    const inner = {
+      createElement: () => ({}),
       head: {
         appendChild(script) {
           requests++;
           const key = new URL(script.src).searchParams.get('_var');
-          if (format === 'assign') window[key] = data;
-          else window[key](data);
+          if (format === 'assign') child[key] = data;
+          else child[key](data);
           script.onload?.();
         },
       },
+    };
+    const child = {};
+    const document = {
+      createElement(tag) {
+        assert.equal(tag,'iframe');
+        return { contentWindow:child, setAttribute(k,v){this[k]=v;}, remove(){removed++;} };
+      },
+      body: { appendChild(frame) {
+        assert.equal(frame.sandbox,'allow-scripts');
+        const parent = { postMessage: data => window.message({source:child,data}) };
+        vm.runInNewContext(frame.srcdoc.slice(8,-9),{window:child,parent,document:inner});
+      }},
     };
     const ctx = vm.createContext({ setTimeout, clearTimeout });
     vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], ctx);
@@ -271,7 +286,7 @@ test('备用行情脚本兼容变量赋值和回调，成功即清理', async ()
     assert.deepEqual(rows, data.data.sh600000.qfqday);
     assert.equal(requests, 1);
     assert.equal(removed, 1);
-    assert.deepEqual(Object.keys(window), []);
+    assert.equal(window.message, undefined);
   }
 });
 
