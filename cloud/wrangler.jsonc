@@ -6,7 +6,7 @@
   "preview_urls": false,
   "vars": { "APP_ORIGIN": "https://guinngs.github.io" },
   "d1_databases": [
-    { "binding": "DB", "database_name": "gugod-saves", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "gugod-saves", "database_id": "8e01b98a-8c86-4f95-ba07-2ce2440d7555" }
   ],
   "ratelimits": [
     { "name": "LIMIT", "namespace_id": "32501", "simple": { "limit": 150, "period": 60 } },

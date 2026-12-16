@@ -207,6 +207,9 @@ const Cloud = (() => {
   }
   async function sync() {
     if (!session || running || session.conflict || session.rotating) return running;
+    // A reconnect during a clean, active round needs no request. Starting a
+    // no-op Promise here would leave 'running' set after its synchronous finally.
+    if (!session.dirty && !START.open) return;
     clearTimeout(retry);
     const s = session;
     note('同步中…');
@@ -276,13 +279,16 @@ const Cloud = (() => {
     const saved = {state:loser.state,records:local ? remoteRecords : loadRecs()};
     const merged = local ? {...s,revision:remote.revision,conflict:false} : fresh;
     const records = local ? [...loadRecs()] : remoteRecords;
+    const remoteIds = new Set(remoteRecords.map(r=>r.cloudId));
     const ids = new Set(records.map(r=>r.cloudId));
     const extra = local ? remoteRecords.filter(r=>!ids.has(r.cloudId)) :
       loadRecs().filter(r=>s.pending.includes(r.cloudId) && !ids.has(r.cloudId));
     records.push(...extra);
     records.sort((a,b)=>Date.parse(b.ts)-Date.parse(a.ts));
     merged.state = {...merged.state,history:records.map(r=>({id:r.cloudId,marked:!!r.marked}))};
-    merged.pending = local ? s.pending : extra.map(r=>r.cloudId);
+    // A round present in the chosen local copy may have been deleted remotely.
+    // Stage it again before publishing a manifest that references it.
+    merged.pending = records.map(r=>r.cloudId).filter(id=>!remoteIds.has(id));
     merged.dirty = local || extra.length > 0;
     merged.operation = uuid();
     merged.backup = true;
@@ -435,7 +441,7 @@ const Cloud = (() => {
       const b = e.target.closest('[data-cloud]');
       if (b) task(actions[b.dataset.cloud]);
     };
-    window.addEventListener('online',()=>sync());
+    window.addEventListener('online',()=>{ if (ready && !locked) sync(); });
     document.addEventListener('visibilitychange',()=>{
       if (!ready || locked || !session) return;
       if (document.hidden && session.dirty) sync();
