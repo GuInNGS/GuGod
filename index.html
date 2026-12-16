@@ -880,6 +880,143 @@
   #repJudges header{color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px}
   #repJudges b{margin-right:9px}
   #repJudges p{margin:2px 0;white-space:pre-wrap}
+  /* 逐局回放 */
+  .play-link::before{content:"";display:inline-block;border:5px solid transparent;border-left:8px solid currentColor;border-right:0}
+  .plain.play-link,#replayTitle{display:inline-flex;align-items:center;gap:7px;color:var(--gold)}
+  #repJudges header{align-items:center}
+  #repJudges .play-link{font-size:12px;min-height:32px}
+  #histDetail .rec-actions .btn{padding-inline:10px}
+  @media(min-width:861px){
+    #histDetail .rec-actions,#histDetail th:last-child{position:sticky;right:0;background:#10201d;box-shadow:-6px 0 10px #07151255}
+    #histDetail th:last-child{z-index:2}
+  }
+  body:has(#replay[open]){overflow:hidden}
+  #replay{width:min(1100px,96vw);height:min(716px,94vh);height:min(716px,94dvh);max-width:none;max-height:none;
+    padding:0;overflow:hidden;border-radius:21px;border:1px solid #42574d;color:var(--txt);background:#0a1b18;
+    box-shadow:0 25px 85px #0009;font-variant-numeric:tabular-nums;--in:22px}
+  #replay[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+  #replay::backdrop{background:#010a09cb;backdrop-filter:blur(7px)}
+  #replay button,#replay select{font:inherit;cursor:pointer;color:inherit;background:transparent;border:1px solid transparent;
+    min-height:42px;touch-action:manipulation;border-radius:10px}
+  #replay button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 10px}
+  #replay button:disabled{opacity:.3;cursor:default}
+  #replay select{font-size:13px;min-width:0;padding:0 10px;border-color:#365148;background:#102721;text-overflow:ellipsis}
+  #replay button:enabled:hover{background-color:#ffffff0c;border-color:var(--line2)}
+  #replay :focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+  .rp-head,.rp-quote,.rp-tools,.rp-transport,.rp-legend{display:flex;align-items:center}
+  .rp-head{gap:18px;padding:12px var(--in);background:linear-gradient(110deg,#18362e,#112923 58%,#0e231f);border-bottom:1px solid var(--line2)}
+  #replayTitle{margin:0;white-space:nowrap;font-size:17px;letter-spacing:1px}
+  #replayPick{width:min(60%,470px)}
+  #replay #replayClose{font-size:26px;color:var(--muted);margin-left:auto;min-width:42px;padding:0}
+  .rp-body{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,30%);overflow:hidden}
+  .rp-market,.rp-aside{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+  .rp-quote,.rp-tools{padding:0 var(--in);gap:12px}
+  .rp-quote{height:60px;white-space:nowrap;border-bottom:1px solid var(--line)}
+  #replayDay{color:#f2dab0;font-size:15px}
+  #replayDate,.rp-tools{color:var(--muted);font-size:12px}
+  #replayPrice{margin-left:auto;font-size:21px}
+  #replayChange{font-weight:600}
+  .rp-plot{position:relative;min-height:0;margin:6px 4px 0}
+  #replayChart{display:block;position:absolute;inset:0;width:100%;height:100%}
+  .rp-tools{min-height:47px;justify-content:space-between}
+  #replay #replayStudy{min-height:34px;flex:none;color:var(--gold);font-size:12px}
+  #replayStudy::after{content:'⇄';font-size:15px}
+  .rp-aside{background:linear-gradient(155deg,#122b25,#0c201c);grid-template-rows:auto minmax(0,1fr);border-left:1px solid var(--line2)}
+  .rp-account{display:grid;grid-template-columns:1fr 1fr;gap:15px;padding:var(--in);border-bottom:1px solid var(--line2)}
+  .rp-account div:first-child{grid-column:1/-1}
+  .rp-account span,.rp-account b{display:block}
+  .rp-account span{color:var(--muted);font-size:12px;margin-bottom:3px}
+  .rp-account b{font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+  #replayEquity{font-size:clamp(20px,2vw,27px)}
+  .rp-events{padding:var(--in);overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain;scrollbar-color:#41574d transparent}
+  #replayAction{font-weight:600;font-size:15px;line-height:1.75;white-space:pre-line}
+  #replayFinance,#replaySignal{font-size:12px;color:var(--muted);margin:8px 0 0}
+  #replayNote{padding:12px 14px;border:1px solid #dbbd8033;background:#ddbf7e0a;border-radius:12px;margin:15px 0 0}
+  #replayView{font-size:12px;color:var(--gold)}
+  #replayReason{white-space:pre-wrap;margin:4px 0 0;line-height:1.65}
+  #replayReason:empty,#replaySignal:empty,#replayFinance:empty{display:none}
+  .rp-foot{background:#10231f;border-top:1px solid var(--line2);padding:4px var(--in) 17px}
+  .rp-scrub{position:relative;height:40px;display:flex;align-items:center}
+  .rp-track{position:absolute;left:9px;right:9px;border-radius:4px;height:4px;background:linear-gradient(to right,#ebc98a var(--progress),#355048 var(--progress))}
+  #replayTicks i,.rp-legend i{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;color:var(--gold)}
+  #replayTicks i{position:absolute;top:-1px;transform:translateX(-50%);box-shadow:0 0 0 2px #10231f}
+  #replayTicks i.up,.rp-legend i:first-child{color:var(--up)}
+  #replayTicks i.down,.rp-legend i:nth-child(2){color:var(--down)}
+  #replayTicks.dense i{width:2px;height:5px;top:-7px;box-shadow:none;border-radius:1px}
+  #replaySeek{margin:0;width:100%;height:100%;position:relative;appearance:none;background:transparent;cursor:pointer;touch-action:pan-y}
+  #replaySeek::-webkit-slider-thumb{appearance:none;background:#f7dda7;border-radius:50%;width:18px;height:18px;border:3px solid #ac8c50;box-shadow:0 2px 6px #0006}
+  #replaySeek::-moz-range-thumb{background:#f7dda7;border-radius:50%;width:14px;height:14px;border:2px solid #ac8c50}
+  .rp-controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+  .rp-legend{font-size:11px;color:var(--muted);gap:5px;white-space:nowrap}
+  .rp-legend i:not(:first-child){margin-left:7px}
+  .rp-transport{gap:8px}
+  .rp-transport svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #replay #replayPlay{background:linear-gradient(110deg,#f8dfa7,#dfb46f);color:#241e14;min-width:108px;height:46px;font-weight:700;border-radius:24px}
+  #replayPlay svg{fill:currentColor;stroke:none;width:17px}
+  #replay #replaySpeed{justify-self:end;color:#f1d29a;min-width:76px}
+  @media(max-width:740px),(max-height:560px){
+    #replay{width:100%;height:100vh;height:100dvh;border-radius:0;border:0;--in:14px;
+      padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+    .rp-head{padding:7px var(--in);gap:9px}
+    #replayTitle{font-size:14px;letter-spacing:0}
+    #replayPick{flex:1}
+    #replay select{font-size:12px;padding:0 5px}
+    .rp-quote{height:44px;font-size:12px;gap:7px}
+    #replayDay{font-size:13px}
+    #replayPrice{font-size:16px}
+    #replayDate{font-size:11px}
+    .rp-tools{min-height:35px;font-size:11px}
+    .rp-account{gap:8px}
+    .rp-account b,.rp-events,#replayAction{font-size:13px}
+    #replayNote{padding:7px 10px;margin-top:6px}
+    #replayReason{margin:1px 0 0}
+    .rp-foot{padding:0 var(--in) 10px}
+    .rp-controls{display:flex;justify-content:space-between;gap:5px}
+    .rp-legend{display:none}
+    .rp-transport{flex:1;gap:1px;justify-content:space-evenly}
+    #replay .rp-transport button{min-width:40px;min-height:44px;padding:0 6px}
+    #replay #replayPlay{min-width:84px;height:44px;font-size:13px;gap:4px}
+    #replay #replaySpeed{min-width:55px}
+  }
+  @media(max-width:740px) and (min-height:511px),(max-width:599px){
+    .rp-body{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) clamp(158px,28vh,238px)}
+    .rp-aside{border-top:1px solid var(--line2);border-left:0}
+    .rp-account{grid-template-columns:1.45fr 1fr 1fr;padding:9px var(--in)}
+    .rp-account div:first-child{grid-column:auto}
+    #replayEquity,.rp-account b{font-size:clamp(12px,3.7vw,17px)}
+    .rp-account span{font-size:11px}
+    .rp-events{padding:10px var(--in)}
+    #replayFinance,#replaySignal{margin-top:4px}
+  }
+  @media(max-width:380px){
+    #start:has(#startReplay:not([hidden])) .game-tools{gap:9px}
+    #start:has(#startReplay:not([hidden])) .ver{display:none}
+    #replay{--in:9px}
+    #replay #replayPlay{min-width:70px}
+    #replayDate{font-size:10px}
+    #replayDay,.rp-quote{font-size:11px}
+    .rep-actions .btn{white-space:nowrap;padding:6px}
+  }
+  @media(max-height:560px){
+    .rp-head{padding-block:2px}
+    .rp-quote{height:34px}
+    .rp-tools{display:none}
+    .rp-foot{padding-bottom:4px}
+    .rp-scrub{height:30px}
+    .rp-account,.rp-events{padding-block:7px}
+    .rp-account{gap:4px}
+    #replayEquity{font-size:15px}
+  }
+  @media(min-width:600px) and (max-height:510px){
+    #replay{--in:12px}
+    .rp-body{grid-template-columns:minmax(0,1fr) 36%}
+    .rp-account{grid-template-columns:1.4fr 1fr 1fr}
+    .rp-account div:first-child{grid-column:auto}
+    .rp-account span{font-size:10px}
+    #replayEquity,.rp-account b{font-size:12px}
+    .rp-legend{display:flex}
+  }
+
 </style>
 </head>
 <body>
@@ -1052,6 +1189,7 @@
     <header class="lobby-nav">
       <div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>GuGod</div>
       <div class="game-tools">
+        <button class="plain play-link" id="startReplay" aria-haspopup="dialog" hidden>回放</button>
         <button class="plain" data-info="rules"><span class="rule-icon" aria-hidden="true">?</span>玩法说明</button>
         <button class="plain" data-info="log">更新日志 <span class="ver"></span></button>
       </div>
@@ -1118,6 +1256,62 @@
   </form>
 </dialog>
 
+<dialog id="replay" aria-labelledby="replayTitle">
+  <header class="rp-head">
+    <h2 id="replayTitle" class="play-link">逐局回放</h2>
+    <select id="replayPick" aria-label="选择回放记录"></select>
+    <button id="replayClose" aria-label="关闭回放" title="关闭回放（Esc）">×</button>
+  </header>
+  <div class="rp-body">
+    <section class="rp-market">
+      <div class="rp-quote">
+        <strong id="replayDay"></strong><time id="replayDate"></time>
+        <b id="replayPrice"></b><span id="replayChange"></span>
+      </div>
+      <div class="rp-plot"><canvas id="replayChart" role="img" aria-label="截至回放时点的日 K 线和买卖点"></canvas></div>
+      <div class="rp-tools">
+        <span id="replayMode"></span>
+        <button id="replayStudy" title="切换成交量与 MACD 副图">成交量</button>
+      </div>
+    </section>
+    <aside class="rp-aside">
+      <div class="rp-account">
+        <div><span>账户权益</span><b id="replayEquity"></b></div>
+        <div><span>本局收益</span><b id="replayRet"></b></div>
+        <div><span>持仓股数</span><b id="replayShares"></b></div>
+      </div>
+      <div class="rp-events" tabindex="0">
+        <div id="replayAction"></div>
+        <div id="replayFinance"></div>
+        <section id="replayNote"><strong id="replayView"></strong><p id="replayReason"></p></section>
+        <p id="replaySignal"></p>
+      </div>
+    </aside>
+  </div>
+  <footer class="rp-foot">
+    <div class="rp-scrub">
+      <div class="rp-track" aria-hidden="true"><div id="replayTicks"></div></div>
+      <input type="range" id="replaySeek" aria-label="回放进度" min="0" step="1">
+    </div>
+    <div class="rp-controls">
+      <small class="rp-legend"><i></i>买入<i></i>卖出<i></i>其他关键点</small>
+      <div class="rp-transport">
+        <button id="replayBack" title="上一关键点（Shift + ←）" aria-label="上一关键点"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7Z"/></svg></button>
+        <button id="replayPrev" title="上一步（←）" aria-label="上一步"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button id="replayPlay" autofocus title="播放或暂停（空格）">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path id="replayIcon"/></svg><span>播放</span>
+        </button>
+        <button id="replayNext" title="下一步（→）" aria-label="下一步"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button id="replayForward" title="下一关键点（Shift + →）" aria-label="下一关键点"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg></button>
+      </div>
+      <select id="replaySpeed" aria-label="回放速度">
+        <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+        <option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
+      </select>
+    </div>
+  </footer>
+</dialog>
+
 <!-- ============ 复盘弹层 ============ -->
 <div id="report" class="overlay hidden">
   <div class="report">
@@ -1132,6 +1326,7 @@
         <div class="rep-quip" id="repQuip">—</div>
       </div>
       <div class="rep-actions">
+        <button type="button" class="btn sm play-link" id="repReplay" aria-haspopup="dialog">回放</button>
         <button class="btn sm" id="repSetup">更换模式</button>
         <button class="btn nx" id="repAgain">下一局 <kbd>空格</kbd></button>
         <button class="x" id="repClose" title="关闭">×</button>
@@ -1936,7 +2131,7 @@ function createGame(R, base) {
     phase: 'open',              // 'open'=开盘断点（只露开盘价）/ 'close'=整天已揭晓
     base: start,                // 本局起始权益（连续账户 = 上一局结算权益）
     cash: start, position: 'flat', lots: [], shares: 0, buyPrice: 0, buyCost: 0,
-    lastFillIdx: -1, order: null, judgment: null, judgments: [], trades: [], eq: [], done: false, result: null,
+    lastFillIdx: -1, order: null, orders: [], judgment: null, judgments: [], trades: [], eq: [], done: false, result: null,
     leverage: leverageOf(R.mode), interestPaid: 0, marginCall: false, forced: false, shortfall: 0,
     startedAt: new Date().toISOString(),
   };
@@ -2082,7 +2277,7 @@ function sellAt(g, i, px, half = false) {
   const { bIdx, bDate } = entries[0];
   const R = g.R;
   const trade = {
-    bIdx, sIdx: i, bDate, sDate: R.b[i][0],
+    bIdx, sIdx: i, bDate, sDate: R.b[i][0], sPhase: settling ? g.phase : 'open',
     bPrice, sPrice: price, shares, cost, net, loan, interest, ret: (net - cost) / cost, hold: i - bIdx,
     bh: entries.reduce((n, e) => n + e.cost / cost * (price / e.bPrice - 1), 0),
     bench: entries.reduce((n, e) => n + e.cost / cost * (indexPrice / indexOpen(R, e.bIdx) - 1), 0),
@@ -2124,7 +2319,10 @@ function gameAct(g, kind) {
   const open = g.phase === 'open';
   if (!open && g.idx >= g.lastIdx) return false;   // 收盘相位到末日就不再下单，交给结算
   const fill = fillIdxOf(g);
+  // 仅记最终提交的隔夜委托。未成交和被强平替代的委托也能在回放中找到。
+  const submitted = !open && ['buy','buyHalf','sell','sellHalf'].includes(kind);
   if (!open && g.leverage > 1 && (g.marginCall || accountAt(g, fill, openOf(g, fill)).breached)) {
+    if (submitted) g.orders.push([g.idx, kind]);
     saveJudgment(g, '次日强平');
     return forceExit(g, fill);
   }
@@ -2142,6 +2340,7 @@ function gameAct(g, kind) {
     action = kind === 'sellHalf' ? '减仓一半' : '全部卖出';
   } else if (kind === 'hold' || kind === 'wait') action = g.shares ? '持有' : '观望';
   else return false;
+  if (submitted) g.orders.push(g.lastFillIdx === fill ? [g.idx, kind] : [g.idx, kind, 'miss']);
   saveJudgment(g, action);
   g.order = null;
   if (open) g.phase = 'close';                     // 开盘成交后，当天随即揭晓
@@ -2285,7 +2484,7 @@ function buildRecord(g) {
     ts: new Date().toISOString(),
     ver: VER, mode: R.mode || null,
     leverage: g.leverage, interest: g.interestPaid, forced: g.forced, shortfall: g.shortfall,
-    judgments: g.judgments,
+    judgments: g.judgments, orders: g.orders,
     signals: g.signals ? getSignals(g) : [],
     rid: g.rid, code: R.c, name: R.n, len: g.L,
     stages: g.stage || 1,
@@ -2302,6 +2501,105 @@ function buildRecord(g) {
       is: g.cutIdx != null ? R.is : R.is.slice(0, g.lastIdx + 1),
     },
     trades: g.trades, eq: g.eq.slice(0, g.L),
+  };
+}
+
+/* 只读回放。按成交记录拆回各笔买入，避免用现在的手续费或交易规则重新下单。 */
+function replayRange(rec) {
+  const R = rec?.round;
+  if (!Array.isArray(R?.b)) return null;
+  const P = R.P ?? PRE_BARS;
+  const days = rec.exit?.day ?? rec.len ?? R.L;
+  if (!Number.isInteger(P) || P < 0 || !Number.isInteger(days) || days < 1 || P + days > R.b.length) return null;
+  const count = days * 2 - (rec.exit?.phase === 'open' ? 1 : 0);
+  return { P, days, count };
+}
+
+function buildReplay(rec) {
+  const range = replayRange(rec);
+  if (!range) return null;
+  const { P, days, count } = range;
+  const last = P + days - 1;
+  // 指标缓存只挂在回放自己的对象上，截掉提前离场后存下的后市行情。
+  const R = { P, b:rec.round.b.slice(0, last + 1) };
+  const base = rec.base ?? rec.round.base ?? INIT_CASH;
+  const frames = Array.from({length:count}, (_, step) => {
+    const idx = P + Math.floor(step / 2), open = step % 2 === 0;
+    const bar = R.b[idx];
+    return { step, idx, open, date:bar[0], price:bar[open ? 1 : 2], buys:[], sales:[] };
+  });
+  const at = (i, phase) => frames[(i-P)*2 + (phase === 'close' ? 1 : 0)];
+  for (const t of rec.trades || []) {
+    for (const e of tradeEntries(t)) at(e.bIdx, 'open')?.buys.push(e);
+    // 旧版没写成交时点。只有结算日可能用收盘价卖出，开盘退出优先遵照存档。
+    const closing = t.sIdx === last && rec.exit?.phase !== 'open' && t.sPrice === R.b[last][2];
+    at(t.sIdx, t.sPhase || (closing ? 'close' : 'open'))?.sales.push(t);
+  }
+  const oldOrders = { '半仓买入':'buyHalf', '全仓买入':'buy', '加到满仓':'buy', '减仓一半':'sellHalf', '全部卖出':'sell' };
+  for (const j of rec.judgments || []) {
+    const f = at(j.idx, j.phase);
+    if (!f) continue;
+    f.judgment = j;
+    if (!rec.orders && !f.open) {
+      f.order = oldOrders[j.action?.replace('（未成交）','')];
+      if (j.action?.endsWith('（未成交）') && frames[f.step+1]) frames[f.step+1].missed = true;
+    }
+  }
+  for (const [i, kind, result] of rec.orders || []) {
+    const f = at(i, 'close');
+    if (f) f.order = kind;
+    if (result === 'miss' && at(i+1, 'open')) at(i+1, 'open').missed = true;
+  }
+
+  const pins = [], keys = [], lots = new Set();
+  const signals = new Map((rec.signals || []).map(row => [row.day, row]));
+  const leverage = rec.leverage ?? leverageOf(rec.mode);
+  let cash = base, shares = 0;
+  for (const f of frames) {
+    const { idx, step, buys, sales } = f;
+    const end = step === count - 1;
+    f.finish = end ? (rec.forced ? '强制平仓' : rec.exit ? '提前结算' : '本局结算') : '';
+    f.forced = end && !!rec.forced;
+    f.ordered = f.open ? frames[step-1]?.order : null;
+    f.missed = !!f.missed || (!!f.ordered && !buys.length && !sales.length && !f.forced);
+    f.signal = !f.open ? signals.get(idx) : step === 0 ? signals.get(P-1) : null;
+    f.before = shares;
+    for (const e of buys) {
+      lots.add(e);
+      cash -= e.cost;
+      shares += e.shares;
+    }
+    for (const sale of sales) {
+      for (const e of tradeEntries(sale)) lots.delete(e);
+      cash += sale.net;
+      shares -= sale.shares;
+    }
+    if (buys.length) pins.push({ i:idx, buy:true, step });
+    if (sales.length) pins.push({ i:idx, buy:false, step });
+    const acc = accountAt({ R, cash, shares, lots, leverage }, idx, f.price);
+    const saved = end ? rec.equity ?? rec.cash : !f.open ? rec.eq?.[idx-P] : null;
+    f.equity = saved ?? (Number.isFinite(acc.equity) ? Math.max(0,acc.equity) : null);
+    f.shares = shares;
+    f.loan = acc.loan;
+    f.interest = acc.interest;
+    f.breached = !end && !f.open && acc.breached;
+    f.key = !!(f.judgment || f.order || f.missed || buys.length || sales.length || f.breached || end);
+    if (f.key) keys.push(step);
+  }
+  return { rec, R, base, days, frames, pins, keys };
+}
+
+function replayJump(replay, step, direction) {
+  if (direction < 0) return replay.keys.findLast(n => n < step) ?? 0;
+  return replay.keys.find(n => n > step) ?? replay.frames.length - 1;
+}
+
+function replayView(replay, step, zoom, study) {
+  const f = replay.frames[step];
+  return {
+    R:replay.R, idx:f.idx, openOnly:f.open, blind:false, zoom, study,
+    pins:replay.pins.filter(p => p.step <= step),
+    signals:replay.rec.signals?.filter(s => s.day < f.idx || (!f.open && s.day === f.idx)),
   };
 }
 
@@ -2425,7 +2723,7 @@ function renderKline(cv, view) {
   const openI = openOnly ? idx : -1;                 // 开盘断点：当天只露开盘价，其余全部藏起来
   const { ctx, W, H } = prepCanvas(cv);
   const bars = R.b, vis = idx + 1;
-  const compact = cv.id === 'chart' && W < 620;
+  const compact = (cv.id === 'chart' || cv.id === 'replayChart') && W < 620;
   const FUT = compact ? 6 : 8;                      // 右侧预留“未来”槽位，保证图表始终撑满宽度
   const padL = compact ? 8 : 10, padR = compact ? 54 : 64;
   const padT = compact ? 12 : 8, padB = blind ? 7 : 20, gap = compact ? 8 : 10;
@@ -2454,7 +2752,7 @@ function renderKline(cv, view) {
   const mT = vB + (hasMacd ? gap : 0), mB = mT + mh;
   const iT = mB + (hasIdx ? gap : 0), iB = iT + ihh;
   const botB = iB;
-  GEO = { padL, bw, vis, i0, W, H, pT, pB };
+  if (cv.id === 'chart') GEO = { padL, bw, vis, i0, W, H, pT, pB };
 
   const ind = indicators(R);
   const xC = i => padL + (i - i0) * bw + bw / 2;    // 视口内索引 → 像素
@@ -2468,7 +2766,7 @@ function renderKline(cv, view) {
     maxM = Math.max(maxM, Math.abs(ind.dif[i] || 0), Math.abs(ind.dea[i] || 0), Math.abs(ind.macd[i] || 0));
   }
   if (!isFinite(lo) || !isFinite(hi)) { lo = 0; hi = 1; }
-  const space = (trades.length || pos) ? Math.min(.4, 27 / Math.max(30, ph-54)) : .07;
+  const space = (trades.length || pos || view.pins?.length) ? Math.min(.4, 27 / Math.max(30, ph-54)) : .07;
   const pad = (hi - lo) * space || (hi || 1) * 0.02;
   lo -= pad; hi += pad;
   const yP = p => pB - (p - lo) / (hi - lo) * ph;
@@ -2685,7 +2983,7 @@ function renderKline(cv, view) {
     for (const e of tradeEntries(t)) if (e.bIdx <= idx) buyMarks.add(e.bIdx);
     if (t.sIdx <= idx) sellMarks.add(t.sIdx);
   }
-  const pins = [...Array.from(buyMarks,i=>({i,buy:true})), ...Array.from(sellMarks,i=>({i,buy:false}))];
+  const pins = view.pins ?? [...Array.from(buyMarks,i=>({i,buy:true})), ...Array.from(sellMarks,i=>({i,buy:false}))];
   drawTradePins(ctx,pins,xC,yP,bars,i0,idx,openI,pT,pB,W-padR,bw);
   if (railHeight) drawSignalRail(ctx,view.signals,i0,openOnly ? idx-1 : idx,xC,pB+2,railHeight-2,W-padR,hover);
 
@@ -2694,22 +2992,15 @@ function renderKline(cv, view) {
     ctx.font = '10px ui-monospace, Consolas, monospace';
     ctx.textBaseline = 'top'; ctx.fillStyle = COL.dim;
     const step = Math.max(1, Math.ceil(78 / bw));
-    const ticks = [];
-    for (let i = i0; i < vis; i += step) ticks.push(i);
-    if (vis > 0) {
-      const lastI = vis - 1;
-      if (ticks.length && lastI - ticks[ticks.length - 1] < Math.max(2, step * 0.5)) {
-        ticks[ticks.length - 1] = lastI;
-      } else if (ticks[ticks.length - 1] !== lastI) {
-        ticks.push(lastI);
-      }
-    }
-    for (const i of ticks) {
-      const x = xC(i);
-      const alignLeft = x - padL < 24;
-      const alignRight = (W - padR) - x < 24;
-      ctx.textAlign = alignLeft ? 'left' : (alignRight ? 'right' : 'center');
-      ctx.fillText(labelT(R, i, false), x, botB + 5);
+    // 从当前日向左排，末日始终可读，避免滑动回放时两枚日期挤在一起。
+    ctx.textAlign = 'left';
+    let nextX = W - padR;
+    for (let i = vis-1; i >= i0; i -= step) {
+      const label = labelT(R, i, false), width = ctx.measureText(label).width;
+      const x = clamp(xC(i) - width/2, padL, W-padR-width);
+      if (x + width > nextX) continue;
+      ctx.fillText(label, x, botB + 5);
+      nextX = x - 8;
     }
   }
 
@@ -2976,6 +3267,7 @@ function fxFrame(t) {
 
 /* ---------------- 版本日志与开局设置 ---------------- */
 const RELEASES = [
+  ['2.2.0', '时光回放', '2026-12-16', '从首页、结算或历史记录回放某一局，逐步查看开盘和收盘。支持倍速、拖动进度、跳转成交与判断，还原当时的持仓和权益。'],
   ['2.1.0', '落笔有据', '2026-12-15', '三档难度都可单局开启模拟杠杆。交易或观望前可记下方向和理由，结算后按时点复盘。'],
   ['2.0.0', '群策观盘', '2026-12-15', '五位智能陪练共用信号栏，重绘买卖标记。固定 30 日开局，可按八种技术条件选股。专业档开放 1 至 100 倍模拟杠杆。'],
   ['1.8.1', '指尖看盘', '2026-12-15', '重做训练页和手机交易区。开盘直接成交，收盘可先选、改选或撤销委托，再确认进入次日。支持切换副图、查看可卖股数和成交提示。'],
@@ -3005,7 +3297,7 @@ const RELEASES = [
 const VER = RELEASES[0][0];
 const RULES = [
   ['盲盘训练', '每局先给 60 根历史 K 线。股票名称和日期到结算才揭晓。红涨绿跌，个股与上证同步显示。'],
-  ['选择难度', '在符合主题和偏好的真实历史区间中，小白更容易抽到首阶段上涨的行情，高手不按涨跌加权，专业档更常遇到下跌。三档都有涨有跌，续期沿原行情继续。'],
+  ['选择难度', '在符合选股条件和偏好的真实历史区间中，小白更容易抽到首阶段上涨的行情，高手不按涨跌加权，专业档更常遇到下跌。三档都有涨有跌，续期沿原行情继续。'],
   ['选股条件', '固定 30 个交易日开局，可续期。条件须在开局前一日收盘成立。不限条件时随机选股，投资偏好只对合格区间加权。白马蓝筹限定代表股名单，强势龙头按相对强度筛选。'],
   ['智能陪练', '顶部「智能陪练」可独立开关五种策略。图中红买绿卖为你的成交，陪练栏的向上和向下标记分别是收盘买入与卖出信号。数字表示同向策略数，点击日线或打开陪练可查看来源。'],
   ['模拟杠杆', '各难度默认关闭，仅用自有资金。开启后可选 2 至 100 倍，续期沿用，下一局默认关闭。半仓使用一半可用现金作保证金和佣金。融资按年息 6% 单利、自然日 / 365 计费，卖出按批次归还本金与利息。'],
@@ -3016,6 +3308,7 @@ const RULES = [
   ['键盘与图表', '← 买卖，↑ 调仓，→ 推进或确认委托。可切换成交量、MACD、上证副图。滚轮或双指缩放图表。'],
   ['资金与费用', '模拟账户从 10 万元起步，跨局延续。买卖按 100 股取整，每笔佣金万分之三，最低 5 元。卖出另收万分之五印花税。'],
   ['结算与复盘', '阶段末可继续最多 30 个交易日。提前退出按当前时点结算，当天已成交且仍持仓时需等到次日。复盘中可对比同期持有收益和最大回撤。'],
+  ['逐局回放', '有本机记录后，在首页点「回放」选局，或从复盘记录与结算页直接打开。空格播放或暂停，左右键逐步查看，按住 Shift 配合左右键跳转关键点。回放只读，交易和账户不受影响。'],
 ];
 function showInfo(type) {
   const log = type === 'log';
@@ -3110,6 +3403,7 @@ function showStart() {
   $('startAcc').textContent = '¥' + money(acc.equity);
   $('startRet').textContent = pctS(acc.equity / INIT_CASH - 1);
   $('startRounds').textContent = (acc.rounds || 0) + ' 局';
+  $('startReplay').hidden = !loadRecs().some(replayRange);
   $('startText').textContent = hasDecisions() ? '保存到下一局' : '开始训练';
   $('startCancel').hidden = !G.game;
   $('startCancel').textContent = G.game?.done ? '返回上一局' : '返回本局';
@@ -3169,7 +3463,9 @@ function initUI() {
   prefetchNext();
   window.addEventListener('resize', debounce(() => {
     $('zoomN').textContent = zoomLabel(G.zi != null ? G.zi : zoomDefaultIndex());
-    renderAll();
+    if (!$('histView').classList.contains('hidden')) renderStats();
+    else if (!$('replay').open) renderAll();
+    if (!$('report').classList.contains('hidden')) paintRep();
   }, 120));
 }
 
@@ -3733,6 +4029,173 @@ function finalizeRound() {
   openReport(g, rec, false);
 }
 
+/* ---------- 回放控制器，与训练、复盘报告和账户状态隔离 ---------- */
+let replay = null;
+function openReplay(rec, step = 0, autoplay = false) {
+  const records = loadRecs().filter(replayRange);
+  if (rec && !records.includes(rec) && replayRange(rec)) records.unshift(rec);
+  if (!records.length) return;
+  const pick = $('replayPick');
+  pick.replaceChildren(...records.map((r, i) => {
+    const date = new Date(r.ts).toLocaleString('zh-CN', {year:'2-digit',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+    return new Option((r.marked ? '★ ' : '') + r.name + ' · ' + date + ' · ' + replayRange(r).days + ' 日', i);
+  }));
+  pick.selectedIndex = Math.max(0, records.indexOf(rec));
+  pick.onchange = () => loadReplay(records[pick.selectedIndex], 0, false);
+  $('replay').showModal();
+  loadReplay(records[pick.selectedIndex], step, autoplay);
+}
+
+function loadReplay(rec, step, autoplay) {
+  clearTimeout(replay?.timer);
+  replay = { ...buildReplay(rec), study:'volume', step:0, timer:null, playing:false };
+  const { frames, keys } = replay;
+  const max = frames.length - 1;
+  $('replayMode').textContent = describeMode(rec.mode);
+  $('replaySeek').max = Math.max(1, max);
+  $('replaySeek').disabled = max === 0;
+  $('replayTicks').classList.toggle('dense', keys.length > 25);
+  $('replayTicks').replaceChildren(...keys.map(n => {
+    const dot = document.createElement('i');
+    dot.className = frames[n].buys.length ? 'up' : frames[n].sales.length ? 'down' : '';
+    dot.style.left = (max ? n / max * 100 : 100) + '%';
+    return dot;
+  }));
+  seekReplay(step, autoplay);
+}
+
+function paintReplay() {
+  if (!$('replay').open || !replay) return;
+  const chart = $('replayChart');
+  const zoom = chart.clientWidth < 500 ? 36 : 68;
+  renderKline(chart, replayView(replay, replay.step, zoom, replay.study));
+  $('replayStudy').textContent = replay.study === 'volume' ? '成交量' : 'MACD';
+}
+
+function replayActions(f) {
+  const actions = [];
+  const qty = n => Number.isFinite(n) ? n.toLocaleString('zh-CN') + ' 股' : '';
+  if (f.buys.length) {
+    const buy = f.buys.reduce((n,e) => n + e.shares, 0);
+    actions.push((f.before ? '加仓 ' : '买入 ') + qty(buy) + ' · ¥' + fmt(f.buys[0].bPrice));
+  }
+  for (const t of f.sales) actions.push('卖出 ' + qty(t.shares) + ' · ¥' + fmt(t.sPrice));
+  if (f.missed) actions.unshift('昨收委托未成交');
+  else if (f.ordered && !f.forced && actions.length) actions[0] = '委托成交 · ' + actions[0];
+  if (f.order) {
+    const label = { buy:f.shares ? '加到满仓' : '全仓买入', buyHalf:'半仓买入', sell:'全部卖出', sellHalf:'减仓一半' };
+    actions.push('收盘委托 · ' + label[f.order]);
+  }
+  if (f.breached) actions.push('触发强平 · 次日开盘执行');
+  if (f.finish) actions.push(f.finish);
+  return actions.join('\n') || (f.shares ? '继续持有' : '空仓观望');
+}
+
+function seekReplay(step, play = false) {
+  const { frames, base, R, rec } = replay;
+  const max = frames.length-1;
+  replay.step = clamp(step, 0, max);
+  const f = frames[replay.step];
+  const day = '第 ' + (f.idx-R.P+1) + ' / ' + replay.days + ' 日 · ' + (f.open ? '开盘' : '收盘');
+  const change = f.price / R.b[f.idx-1]?.[2] - 1;
+  const ret = f.equity == null ? null : f.equity / base - 1;
+  const signed = v => (v > 0 ? '+' : '') + pctS(v);
+  $('replayDay').textContent = day;
+  $('replayDate').textContent = f.date;
+  $('replayPrice').textContent = '¥' + fmt(f.price);
+  $('replayChange').textContent = signed(change);
+  $('replayPrice').className = $('replayChange').className = cls(change);
+  $('replayEquity').textContent = f.equity == null ? '—' : '¥' + money(f.equity);
+  $('replayRet').textContent = signed(ret);
+  $('replayRet').className = cls(ret);
+  $('replayShares').textContent = Number.isFinite(f.shares) ? f.shares.toLocaleString('zh-CN') : '—';
+  $('replayAction').textContent = replayActions(f);
+  $('replayAction').className = f.buys.length ? 'up' : f.sales.length ? 'down' : '';
+  $('replayFinance').textContent = f.loan > 0 ? '融资 ¥' + money(f.loan) + ' · 应计利息 ¥' + money(f.interest)
+    : f.finish && rec.shortfall > 0 ? '穿仓 ¥' + money(rec.shortfall) + '，权益归零'
+    : f.finish && rec.interest > 0 ? '已付利息 ¥' + money(rec.interest) : '';
+  const j = f.judgment;
+  $('replayNote').hidden = !j;
+  $('replayView').textContent = '当时的判断' + (j?.view ? ' · ' + j.view : '');
+  $('replayReason').textContent = [...(j?.tags || []), j?.text].filter(Boolean).join(' · ');
+  $('replaySignal').textContent = f.signal ? (f.open ? '开局前夕' : '收盘') + '陪练 · ' + signalText(f.signal) : '';
+  $('replayAction').parentElement.scrollTop = 0;
+  const seek = $('replaySeek');
+  seek.value = max ? f.step : 1;
+  seek.setAttribute('aria-valuetext', day);
+  seek.parentElement.style.setProperty('--progress', (max ? f.step/max * 100 : 100) + '%');
+  $('replayPrev').disabled = $('replayBack').disabled = f.step === 0;
+  $('replayNext').disabled = $('replayForward').disabled = f.step === max;
+  paintReplay();
+  playReplay(play);
+}
+
+function playReplay(play) {
+  clearTimeout(replay.timer);
+  const f = replay.frames[replay.step];
+  const button = $('replayPlay');
+  button.disabled = replay.frames.length === 1;
+  replay.playing = play && !f.finish;
+  button.querySelector('span').textContent = button.disabled ? '已结束' : replay.playing ? '暂停' : f.finish ? '重播' : '播放';
+  $('replayIcon').setAttribute('d', replay.playing ? 'M5 4h5v16H5zM14 4h5v16h-5z' : 'M5 3v18l16-9Z');
+  if (!replay.playing) return;
+  const delay = (f.judgment ? 3000 : f.key ? 2000 : 1000) / Number($('replaySpeed').value);
+  replay.timer = setTimeout(() => {
+    if ($('replay').open && replay?.playing) seekReplay(f.step + 1, true);
+  }, delay);
+}
+
+function bindReplay() {
+  const dialog = $('replay');
+  $('startReplay').onclick = () => openReplay();
+  $('repReplay').onclick = () => openReplay(REP.rec, 0, true);
+  $('repJudges').addEventListener('click', e => {
+    const button = e.target.closest('[data-step]');
+    if (button) openReplay(REP.rec, Number(button.dataset.step));
+  });
+  $('replayClose').onclick = () => dialog.close();
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    clearTimeout(replay?.timer);
+    replay = null;
+    $('replayPick').onchange = null;
+    if (!$('report').classList.contains('hidden')) paintRep();
+  });
+  const toggle = () => {
+    if (replay.step === replay.frames.length-1) seekReplay(0, true);
+    else playReplay(!replay.playing);
+  };
+  const move = (d, key) => seekReplay(key ? replayJump(replay, replay.step, d) : replay.step + d);
+  $('replayPlay').onclick = toggle;
+  $('replayPrev').onclick = () => move(-1);
+  $('replayNext').onclick = () => move(1);
+  $('replayBack').onclick = () => move(-1, true);
+  $('replayForward').onclick = () => move(1, true);
+  $('replayStudy').onclick = () => {
+    replay.study = replay.study === 'volume' ? 'macd' : 'volume';
+    paintReplay();
+  };
+  $('replaySpeed').onchange = () => playReplay(replay.playing);
+  $('replaySeek').oninput = e => seekReplay(Number(e.target.value));
+  $('replaySeek').onpointerdown = () => playReplay(false);
+  $('replayPick').onpointerdown = () => playReplay(false);
+  dialog.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.tagName === 'SELECT') return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      move(e.key === 'ArrowRight' ? 1 : -1, e.shiftKey);
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      if (!e.repeat) toggle();
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && dialog.open) playReplay(false);
+  });
+  if ('ResizeObserver' in window) new ResizeObserver(paintReplay).observe($('replayChart'));
+  else window.addEventListener('resize', paintReplay);
+}
+
 /* ---------- 复盘弹层 ---------- */
 let REP = { g: null, rec: null };
 
@@ -3771,6 +4234,12 @@ function renderJudgments(g, judgments = []) {
     const overnight = !open && ['全仓买入','半仓买入','加到满仓','全部卖出','减仓一半'].includes(action);
     intent.textContent = overnight ? action + ' · 次日成交' : action;
     head.append(time, intent);
+    const jump = document.createElement('button');
+    jump.type = 'button';
+    jump.className = 'plain play-link';
+    jump.textContent = '从这里回放';
+    jump.dataset.step = 2 * (idx-g.P) + (open ? 0 : 1);
+    head.append(jump);
     row.append(head);
     const body = document.createElement('p');
     if (view) {
@@ -3789,6 +4258,7 @@ function openReport(g, rec, fromHist) {
   hideSplash();
   REP = { g, rec, fromHist };
   renderReportMark();
+  $('repReplay').hidden = !replayRange(rec);
   const R = g.R;
   const full = !!fromHist;      // 结算当场=精简版（藏逐笔与基准）；复盘记录里才给全量
   $('repStock').textContent = `${R.n}  ${R.c}`;
@@ -4197,6 +4667,7 @@ function renderHist() {
       <td class="rec-trades">${r.trades.length}</td>
       <td class="rec-win">${pctS(r.winRate, 0)}</td>
       <td class="l rec-actions">
+        ${replayRange(r) ? '<button class="btn sm play-link" data-replay="' + i + '" aria-haspopup="dialog">回放</button>' : ''}
         <button class="btn sm" data-open="${i}">查看</button>
         <button class="btn sm" data-del="${i}">删</button>
       </td>
@@ -4416,6 +4887,7 @@ function drawShareCard(g, rec) {
 
 /* ---------- 事件 ---------- */
 function bindEvts() {
+  bindReplay();
   initJudgments();
   $('btnA').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('a'); });
   $('btnB').addEventListener('click', (e) => { e.currentTarget.blur(); doAct('b'); });
@@ -4565,6 +5037,7 @@ function bindEvts() {
   $('histBody').addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.open != null) openHistRecord(Number(t.dataset.open));
+    if (t.dataset.replay != null) openReplay(loadRecs()[Number(t.dataset.replay)], 0, true);
     if (t.dataset.del != null) {
       const list = loadRecs(); list.splice(Number(t.dataset.del), 1); saveRecs(list); renderReview();
     }
@@ -4624,6 +5097,7 @@ function bindEvts() {
   });
 
   window.addEventListener('keydown', (e) => {
+    if ($('replay').open) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
