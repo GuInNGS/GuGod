@@ -1,4 +1,56 @@
-/* GuGod 云端存档。浏览器本机档始终独立，只有主动连接才同步。 */
+/* 独立本机档和各个云账户分开保存。离线副本只保留服务端签发的账户编号，不保留 Key。 */
+const SaveMerge = (() => {
+  const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+  const sameProgress = (a,b) => !!a && !!b && same(a.account,b.account) && same(a.game,b.game);
+  const order = (a,b) => Date.parse(b.ts)-Date.parse(a.ts);
+  const manifest = records => records.map(r=>({id:r.cloudId,marked:!!r.marked}));
+
+  // 历史本机档没有稳定的云端 ID。用结算时间和题目去重，同一题的两次训练仍是两局。
+  function localExtras(local, current) {
+    const signature = r => JSON.stringify([r.ts,r.rid || (r.code+'|'+r.start)]);
+    const seen = new Set(current.map(signature));
+    const ids = new Set(current.map(r=>r.cloudId).filter(Boolean));
+    return local.filter(r=>{
+      if (!r?.ts || !Array.isArray(r.trades) || ids.has(r.cloudId) || seen.has(signature(r))) return false;
+      seen.add(signature(r));
+      if (r.cloudId) ids.add(r.cloudId);
+      return true;
+    });
+  }
+
+  // 只合并同一账户。以最后一次同步为共同起点，保留两端新增、标星和明确删除的记录。
+  // 资金、未完成局与对应的账户归档始终整套选择，绝不累加两边的余额。
+  function plan(local, remote, left, right, choice) {
+    if (!local.id || local.id !== remote.id) throw new Error('存档编号不一致');
+    const a = local.state, b = remote.state, base = local.base;
+    const unchanged = local.revision === remote.revision;
+    const localMoved = !sameProgress(a,base), remoteMoved = !unchanged && !sameProgress(b,base);
+    const conflict = !choice && localMoved && remoteMoved && !sameProgress(a,b);
+    const useLocal = choice ? choice === 'local' : unchanged || localMoved;
+    const previous = new Map((base?.history || []).map(m=>[m.id,m.marked]));
+    const fromLocal = new Map(left.map(r=>[r.cloudId,r]));
+    const fromRemote = new Set(right.map(r=>r.cloudId));
+    const newIds = new Set(local.pending);
+    const records = [];
+    for (const r of right) {
+      const id = r.cloudId, mine = fromLocal.get(id);
+      if (!mine && (previous.has(id) || unchanged)) continue;
+      const marked = mine && mine.marked !== previous.get(id) ? mine.marked : r.marked;
+      records.push({...r,marked:!!marked});
+    }
+    const additions = left.filter(r=>!fromRemote.has(r.cloudId) && newIds.has(r.cloudId));
+    records.push(...additions);
+    records.sort(order);
+    const state = {...(useLocal ? a : b),history:manifest(records)};
+    for (const field of ['name','bots','mode','study']) {
+      if (base && same(a[field],base[field])) state[field] = b[field];
+      else if (base && same(b[field],base[field])) state[field] = a[field];
+    }
+    return {state,records,conflict,useLocal,pending:additions.map(r=>r.cloudId)};
+  }
+  return {plan,localExtras,manifest,order,sameProgress};
+})();
+
 const Cloud = (() => {
   const endpoint = location.origin === 'http://127.0.0.1:8931' ? 'http://127.0.0.1:8787'
     : location.origin === 'https://guinngs.github.io' ? 'https://gugod-saves.guinngs.workers.dev' : '';
@@ -8,10 +60,13 @@ const Cloud = (() => {
   const pretty = key => 'GUGOD-' + key.match(/.{4}/g).join('-');
   const normalize = value => value.toUpperCase().replace(/[\s-]/g,'').replace(/^GUGOD(?=.{28}$)/,'');
   const current = 'gugod_cloud_session';
+  const parked = id => id + '/offline';
   const guestRound = 'gugod_guest_round';
   let db, session, queue = Promise.resolve(), timer, retry, running, locked = false, ready = false;
   let message = '', status = '', warning = false, known = new Set(), draftSerial = 0;
   const isActive = () => !!session;
+  const isLinked = () => !!session?.key;
+  let generation = null;
   const error = (code, text) => Object.assign(new Error(text), {code});
   const explanation = e => e.code ? e.message : '连接中断。进度保留在本机，联网后会重试。';
   const bytes = s => new TextEncoder().encode(s).length;
@@ -49,16 +104,39 @@ const Cloud = (() => {
     });
     return db;
   }
-  async function cache(read, writes = [], deletes = []) {
+  async function cache(read, writes = [], deletes = [], removeOwner = null) {
     const conn = await database();
     return new Promise((resolve,reject)=>{
       const tx = conn.transaction('saves',writes.length || deletes.length ? 'readwrite' : 'readonly');
       const table = tx.objectStore('saves');
       const gets = read.map(key=>table.get(key));
-      for (const k of deletes) table.delete(k);
-      for (const [k,v] of writes) table.put(v,k);
-      tx.oncomplete = () => resolve(gets.map(req=>req.result));
-      tx.onabort = () => reject(error(507,'本机缓存空间不足，暂未保存，请保留此页面。'));
+      const active = writes.find(([k])=>k===current);
+      let stale = false;
+      function write() {
+        // 公用设备连同旧版缓存、云端已删除的历史和备份一起移除，仅限这个账户。
+        if (removeOwner) table.delete(IDBKeyRange.bound(removeOwner+'/',removeOwner+'/\uffff'));
+        for (const k of deletes) table.delete(k);
+        for (const [k,v] of writes) table.put(v,k);
+      }
+      // 旧标签页不能在另一页退出或切换账号之后把旧 Key 写回。
+      if (writes.length || deletes.length) {
+        const check = table.get(current);
+        check.onsuccess = () => {
+          if ((check.result?.generation ?? null) !== generation) {
+            stale = true;
+            tx.abort();
+            return;
+          }
+          if (active) active[1].generation = uuid();
+          write();
+        };
+      } else write();
+      tx.oncomplete = () => {
+        if (active) generation = active[1].generation;
+        resolve(gets.map(req=>req.result));
+      };
+      tx.onabort = () => reject(stale ? error(412,'其他页面已切换或更新存档。请先导出备份，再刷新此页。')
+        : error(507,'本机缓存空间不足，暂未保存，请保留此页面。'));
     });
   }
   const recordKey = (s,id) => s.id + '/' + id;
@@ -103,6 +181,7 @@ const Cloud = (() => {
     ACC = {...data.account};
     RECS = records;
     known = new Set(data.history.map(m=>m.id));
+    compareGuest();
     selectedMode = validMode(data.mode);
     selectedBots = Object.keys(ADVISERS).filter(id=>data.bots.includes(id));
     G.study = ['all','volume','index','macd','chips'].includes(data.study) ? data.study : undefined;
@@ -122,6 +201,7 @@ const Cloud = (() => {
     const rows = await cache(list.map(m=>recordKey(s,m.id)));
     const missing = list.filter((_,i)=>!rows[i]).map(m=>m.id);
     const found = new Map();
+    if (missing.length && !s.key) throw error(507,'离线副本缺少对局，请重新连接原 Key。');
     while (missing.length) {
       const ids = missing.slice(0,12);
       const {rows:page} = await api(s.key,'records',{ids});
@@ -138,7 +218,7 @@ const Cloud = (() => {
     warning = bad;
     draw();
   }
-  function changed({clearHistory = false} = {}) {
+  function changed({clearHistory = false, name} = {}) {
     if (!ready) return;
     if (!session) {
       try {
@@ -148,8 +228,8 @@ const Cloud = (() => {
       return;
     }
     const s = session;
-    // Publish the new balance, empty archive and history in one revision.
-    s.state = snapshot(s.state.name,clearHistory ? [] : s.state.archive);
+    if (!s.dirty) s.base = s.state;
+    s.state = snapshot(name ?? s.state.name,clearHistory ? [] : s.state.archive);
     const additions = loadRecs().filter(r=>!known.has(r.cloudId)).map(r=>[r.cloudId,r]);
     const present = new Set(s.state.history.map(m=>m.id));
     s.pending = [...s.pending.filter(id=>present.has(id)),...additions.map(([id])=>id)];
@@ -159,6 +239,7 @@ const Cloud = (() => {
     s.operation = uuid();
     draftSerial++;
     persist(s,additions,[],removed).catch(e=>note(explanation(e),true));
+    if (!s.key) { note('已保存在本机，连接原 Key 后自动合并。'); return; }
     if (s.conflict) { note('进度冲突，请选择存档',true); return; }
     note('待同步');
     schedule(550);
@@ -192,6 +273,8 @@ const Cloud = (() => {
     s.changed = reply.changed;
     s.pending = s.pending.filter(id=>!copy.pending.includes(id));
     s.dirty = s.operation !== copy.operation;
+    if (s.dirty) s.base = copy.state;
+    else delete s.base;
     await persist(s);
     if (s.dirty) schedule(350);
   }
@@ -202,14 +285,19 @@ const Cloud = (() => {
     const fresh = {...data,key:s.key,dirty:false,pending:[],backup:s.backup};
     const records = await hydrate(fresh);
     if (session !== s || draftSerial !== serial || !START.open || (!force && G.game && !G.game.done && !locked)) {
-      if (session === s) { s.conflict = true; s.other = describe(fresh.state); await persist(s); }
+      if (session === s) {
+        s.conflict = true;
+        s.other = describe(fresh.state);
+        s.otherRevision = fresh.revision;
+        await persist(s);
+      }
       return;
     }
-    await persist(fresh);
+    await persist(fresh,[],await backupBeforeSwitch(s,fresh));
     apply(fresh,records);
   }
   async function sync() {
-    if (!session || running || session.conflict || session.rotating) return running;
+    if (!isLinked() || running || session.conflict || session.rotating) return running;
     // A reconnect during a clean, active round needs no request. Starting a
     // no-op Promise here would leave 'running' set after its synchronous finally.
     if (!session.dirty && !START.open) return;
@@ -226,7 +314,11 @@ const Cloud = (() => {
         if (s !== session) return;
         if (e.code === 409) {
           s.conflict = true;
-          try { s.other = describe((await api(s.key,'load')).state); } catch {}
+          try {
+            const remote = await api(s.key,'load');
+            s.other = describe(remote.state);
+            s.otherRevision = remote.revision;
+          } catch {}
           await persist(s).catch(()=>{});
         }
         else if (!e.code || e.code === 429 || e.code >= 500) retry = setTimeout(()=>sync(),30000);
@@ -240,6 +332,7 @@ const Cloud = (() => {
     return running;
   }
   async function create() {
+    if (session) return;
     const key = randomKey();
     const reply = await api(key,'create',{operation:uuid()});
     const state = snapshot($('cloudName').value.trim() || '训练者',localJSON(ACC_ARCH_KEY,[]));
@@ -247,20 +340,38 @@ const Cloud = (() => {
     await persist(s,loadRecs().map(r=>[r.cloudId,r]));
     session = s;
     known = new Set(s.pending);
+    compareGuest();
     $('cloudNick').value = state.name;
     reveal();
     await sync();
   }
   async function login() {
+    if (isLinked()) return;
     const key = normalize($('cloudInput').value);
     if (!/^[A-HJ-NP-Z2-9]{28}$/.test(key)) throw error(400,'请输入完整的存档 Key，可直接粘贴带横线的格式。');
+    await queue;
     const reply = await api(key,'load');
-    const s = {...reply,key,dirty:false,pending:[]};
-    const records = await hydrate(s);
-    await persist(s);
-    apply(s, records);
+    const fresh = {...reply,key,dirty:false,pending:[]};
+    const records = await hydrate(fresh);
+    // 服务端验证成功后再按账户编号找离线副本。切换到别的 Key 不会带走这边的记录。
+    const local = session?.id === fresh.id ? session : (await cache([parked(fresh.id)]))[0];
+    const extra = session && session.id !== fresh.id ? [[parked(session.id),session]] : [];
+    if (local && local.id !== fresh.id) throw error(400,'离线存档与当前账户不符。');
+    if (local?.dirty && local.operation !== fresh.operation) {
+      await combine(local,fresh,await hydrate(local),records,null,extra);
+    } else {
+      extra.push(...await backupBeforeSwitch(local,fresh));
+      await persist(fresh,[],extra,[parked(fresh.id)]);
+      apply(fresh,records);
+      note('已同步');
+    }
     $('cloudInput').value = '';
-    note('已同步');
+  }
+  async function backupBeforeSwitch(local,fresh) {
+    fresh.backup = !!local?.backup;
+    if (!local || fresh.backup || SaveMerge.sameProgress(local.state,fresh.state)) return [];
+    fresh.backup = true;
+    return [[fresh.id+'/backup',{state:local.state,records:await hydrate(local)}]];
   }
   function download(name,blob) {
     const a = document.createElement('a');
@@ -272,32 +383,38 @@ const Cloud = (() => {
   function backup(state,records) {
     download('GuGod-训练备份-' + Date.now() + '.json',new Blob([JSON.stringify({state,records})],{type:'application/json'}));
   }
+  async function combine(local,fresh,left,right,choice,extra=[]) {
+    const result = SaveMerge.plan(local,fresh,left,right,choice);
+    if (result.conflict || (choice && local.otherRevision != null && local.otherRevision !== fresh.revision)) {
+      const unresolved = {...local,key:fresh.key,conflict:true,other:describe(fresh.state),
+        otherRevision:fresh.revision,combinedCount:result.records.length};
+      await persist(unresolved,[],extra,[parked(fresh.id)]);
+      apply(unresolved,left);
+      note(choice ? '云端再次更新，请核对后重新选择。' : '两端都练过，请选择继续使用的资金和对局。',true);
+      return;
+    }
+    const {state,records,pending,useLocal} = result;
+    const saved = useLocal ? {state:fresh.state,records:right} : {state:local.state,records:left};
+    await commitMerge(fresh,state,records,pending,saved,extra);
+  }
+  // 将备份、合并结果和待上传对局一起落盘，成功后才切换界面并提交云端版本。
+  async function commitMerge(fresh,state,records,pending,saved,extra=[]) {
+    validate(state);
+    const dirty = pending.length > 0 || JSON.stringify(state) !== JSON.stringify(fresh.state);
+    const merged = {...fresh,state,pending,dirty,operation:uuid(),backup:true};
+    if (dirty) merged.base = fresh.state;
+    const ids = new Set(pending);
+    const rows = records.filter(r=>ids.has(r.cloudId)).map(r=>[r.cloudId,r]);
+    await persist(merged,rows,[...extra,[fresh.id+'/backup',saved]],[parked(fresh.id)]);
+    apply(merged,records);
+    if (dirty) await sync();
+    if (!merged.dirty && !merged.conflict) note('已同步 · 合并后共 ' + records.length + ' 局，已在本机备份。');
+  }
   async function resolveConflict(local) {
     const s = session;
-    const remote = await api(s.key,'load');
-    const fresh = {...remote,key:s.key,pending:[],dirty:false};
-    const remoteRecords = await hydrate(fresh);
-    // Each fork retains its own account balance. Only distinct completed rounds are merged.
-    const loser = local ? fresh : s;
-    const saved = {state:loser.state,records:local ? remoteRecords : loadRecs()};
-    const merged = local ? {...s,revision:remote.revision,conflict:false} : fresh;
-    const records = local ? [...loadRecs()] : remoteRecords;
-    const remoteIds = new Set(remoteRecords.map(r=>r.cloudId));
-    const ids = new Set(records.map(r=>r.cloudId));
-    const extra = local ? remoteRecords.filter(r=>!ids.has(r.cloudId)) :
-      loadRecs().filter(r=>s.pending.includes(r.cloudId) && !ids.has(r.cloudId));
-    records.push(...extra);
-    records.sort((a,b)=>Date.parse(b.ts)-Date.parse(a.ts));
-    merged.state = {...merged.state,history:records.map(r=>({id:r.cloudId,marked:!!r.marked}))};
-    // A round present in the chosen local copy may have been deleted remotely.
-    // Stage it again before publishing a manifest that references it.
-    merged.pending = records.map(r=>r.cloudId).filter(id=>!remoteIds.has(id));
-    merged.dirty = local || extra.length > 0;
-    merged.operation = uuid();
-    merged.backup = true;
-    await persist(merged,[],[[s.id+'/backup',saved]]);
-    apply(merged,records);
-    if (merged.dirty) await sync(); else note('已同步');
+    if (!s?.key || !s.conflict) return;
+    const fresh = {...await api(s.key,'load'),key:s.key,dirty:false,pending:[]};
+    await combine(s,fresh,loadRecs(),await hydrate(fresh),local?'local':'remote');
   }
   async function rotate() {
     const s = session;
@@ -329,16 +446,73 @@ const Cloud = (() => {
     note('已更换 Key');
     if (s.dirty) schedule(200);
   }
-  async function disconnect() {
+  async function disconnect(remove = false) {
     const s = session;
-    if (!confirm((s.dirty || s.conflict || s.rotating ? '还有未同步进度，请先导出备份。' : '') +
-      '退出后回到原本机档。再次连接需要 Key，确定已妥善保存？')) return;
+    if (!s || s.rotating) return;
+    const text = remove
+      ? '将从这台设备移除当前云存档的登录信息、离线副本和合并备份，返回独立本机档。云端记录保留。确定退出？'
+      : s.key ? '退出后本设备可沿用当前进度训练。重新输入原 Key 会自动合并新增复盘。请先保存 Key，公用设备请改用「退出并移除副本」。'
+        : '切换到独立本机档？当前离线进度会保留，下次连接原 Key 时合并。';
+    if (!confirm(text)) return;
     clearTimeout(timer);
     clearTimeout(retry);
-    await queue.catch(()=>{});
-    await cache([],[],[current,s.id+'/backup',...s.state.history.map(m=>recordKey(s,m.id))]);
+    if (s.key && s.dirty && !s.conflict) await sync();
+    if (s.rotating || s.conflict) throw error(409,'请先解决进度冲突或完成更换 Key。');
+    if (s.dirty && remove) throw error(409,'还有待上传进度，请先完成同步后再移除副本。');
+    await queue;
+    if (remove) {
+      await cache([],[],[current],s.id);
+    } else if (s.key) {
+      const {key,...offline} = s;
+      await persist(offline);
+    } else {
+      await cache([],[[parked(s.id),s]],[current]);
+    }
+    clearTimeout(timer);
+    clearTimeout(retry);
+    conceal();
     session = null;
     location.reload();
+  }
+
+  // 旧版本退出后写入独立本机档，无法证明它属于哪个用户。只在本人确认后导入。
+  let guest = null;
+  function compareGuest() {
+    guest = null;
+    if (!isLinked()) return;
+    const list = localJSON(LS_KEY,[]);
+    if (!Array.isArray(list)) return;
+    const rows = SaveMerge.localExtras(list,loadRecs());
+    if (!rows.length) return;
+    const account = localJSON(ACC_KEY,null);
+    guest = {rows,account,game:localJSON(guestRound,null),archive:localJSON(ACC_ARCH_KEY,[])};
+  }
+  async function importGuest(useAccount) {
+    const s = session;
+    if (!s?.key || s.dirty || s.conflict || s.rotating) return;
+    compareGuest();
+    if (!guest) return;
+    const {rows,account,game,archive} = guest;
+    const mode = useAccount ? '同时改用独立本机档的资金和未完成对局' : '保留当前云端资金和未完成对局';
+    if (!confirm('将独立本机档中的 '+rows.length+' 局复盘合并到「'+s.state.name+'」，'+mode+'。请确认属于同一位玩家。')) return;
+    const added = rows.map(r=>({...r,cloudId:uuid()}));
+    const records = [...loadRecs(),...added].sort(SaveMerge.order);
+    const state = {...s.state,history:SaveMerge.manifest(records)};
+    if (useAccount) Object.assign(state,{account,game,archive});
+    await commitMerge(s,state,records,added.map(r=>r.cloudId),{state:s.state,records:loadRecs()});
+  }
+  async function restore() {
+    const s = session;
+    if (!s?.key || s.dirty || s.conflict || s.rotating) return;
+    const [saved] = await cache([s.id+'/backup']);
+    if (!saved) throw error(404,'本机没有可恢复的备份。');
+    validate(saved.state);
+    if (!confirm('恢复备份中的账户和未完成对局？\n'+describe(saved.state)+'\n保留当前已有复盘，同时备份当前进度。')) return;
+    const existing = new Set(loadRecs().map(r=>r.cloudId));
+    const added = saved.records.filter(r=>!existing.has(r.cloudId));
+    const records = [...loadRecs(),...added].sort(SaveMerge.order);
+    const state = {...saved.state,history:SaveMerge.manifest(records)};
+    await commitMerge(s,state,records,added.map(r=>r.cloudId),{state:s.state,records:loadRecs()});
   }
   function describe(state) {
     const g = state.game;
@@ -375,23 +549,44 @@ const Cloud = (() => {
   }
   function draw() {
     const s = session, busy = !!running || locked;
-    $('cloudEntryText').textContent = !s ? '云存档' : warning ? '同步提醒' : s.dirty ? '待同步' : '我的存档';
-    $('cloudEntry').dataset.status = warning ? 'warning' : s ? 'online' : '';
-    $('configure').dataset.sync = !s ? '' : warning ? 'warning' : s.dirty ? 'pending' : 'ok';
-    $('configure').title = s ? '开局设置 · ' + status : '开局设置';
-    $('cloudGuest').hidden = !!s;
-    $('cloudLinked').hidden = !s;
+    const linked = isLinked(), offline = !!s && !linked;
+    const mode = s?.conflict ? '有冲突' : warning ? '需检查' : !s ? '本机' : offline ? '离线' : s.dirty ? '待同步' : '云端';
+    $('saveMode').textContent = mode;
+    $('cloudEntryText').textContent = !s ? '云存档' : warning ? '同步提醒' : offline ? '离线续练' : s.dirty ? '待同步' : '我的存档';
+    $('cloudEntry').dataset.status = warning ? 'warning' : linked ? 'online' : '';
+    $('configure').dataset.sync = warning ? 'warning' : !s ? '' : offline ? 'offline' : s.dirty ? 'pending' : 'ok';
+    $('configure').title = '开局设置 · '+mode+(status ? ' · '+status : '');
+    $('cloudGuest').hidden = linked;
+    $('cloudLinked').hidden = !linked;
+    $('cloudCreate').hidden = $('guestIntro').hidden = offline;
+    $('offlineInfo').hidden = $('offlineActions').hidden = !offline;
+    $('cloudInputLabel').textContent = offline ? '输入原 Key，重连并自动合并' : '已有存档 · 换设备继续';
+    if (offline) {
+      $('offlineDetails').textContent = describe(s.state)+' · 新增 '+s.pending.length+' 局待合并';
+    }
     $('cloudMsg').textContent = message || status;
     $('cloudMsg').classList.toggle('problem',warning);
     $('cloudClose').disabled = locked;
     for (const b of $('cloudDialog').querySelectorAll('[data-cloud]')) b.disabled = busy;
-    $('cloudSummary').textContent = s ? s.state.name + ' · ' + s.state.history.length + ' 局' :
+    $('cloudSummary').textContent = s ? s.state.name + ' · 历史复盘 ' + s.state.history.length + ' 局' :
       '创建时同步当前账户、' + loadRecs().length + ' 局复盘、设置和未完成对局，保留独立本机档。';
-    if (!s) return;
+    if (!linked) return;
+    const blocked = busy || s.dirty || s.rotating || s.conflict;
+    $('cloudImport').hidden = !guest || !!s.conflict;
+    if (guest) {
+      $('guestCount').textContent = '独立本机档另有 '+guest.rows.length+' 局 · 查看并合并';
+      $('guestCompare').textContent = '本机  '+(guest.account ? describe(guest) : '仅有复盘')+'\n云端  '+describe(s.state);
+      $('importAccount').hidden = !guest.account;
+      for (const b of $('cloudImport').querySelectorAll('button')) b.disabled = !!blocked;
+    }
+    $('cloudRestore').disabled = !!blocked;
+    $('cloudDisconnect').disabled = busy || !!s.conflict || !!s.rotating;
+    $('cloudRemove').disabled = busy || !!s.conflict || !!s.rotating;
     $('cloudStamp').textContent = '上次同步  ' + (s.revision ? new Date(s.changed).toLocaleString('zh-CN',{hour12:false}) : '待完成');
     $('cloudConflict').hidden = !s.conflict;
     if (s.conflict) {
-      $('cloudCompare').textContent = '本机  ' + describe(s.state) + '\n云端  ' + (s.other || '待重新读取');
+      $('cloudCompare').textContent = '本机  ' + describe(s.state) + '\n云端  ' + (s.other || '待重新读取')
+        + (s.combinedCount != null ? '\n合并后共 '+s.combinedCount+' 局复盘' : '');
     }
     $('cloudBackup').hidden = !s.backup;
     $('cloudRotate').textContent = s.rotating ? '继续更换 Key' : '更换 Key';
@@ -412,12 +607,16 @@ const Cloud = (() => {
   function dialog() {
     message = '';
     conceal();
+    compareGuest();
+    $('cloudImport').open = false;
     if (session) $('cloudNick').value = session.state.name;
     $('cloudDialog').showModal();
     draw();
   }
   const actions = {
     create, login, rotate, disconnect, sync,
+    remove:()=>disconnect(true), restore,
+    importRecords:()=>importGuest(false), importAccount:()=>importGuest(true),
     toggle:()=> $('cloudSecret').hidden ? reveal() : conceal(),
     copy:async()=>{
       try { await navigator.clipboard.writeText(pretty(session.key)); message='Key 已复制，请妥善保存。'; }
@@ -427,8 +626,7 @@ const Cloud = (() => {
     rename:()=>{
       const nick = $('cloudNick').value.trim();
       if (!nick) throw error(400,'请输入昵称。');
-      session.state.name = nick;
-      changed();
+      changed({name:nick});
     },
     remote:()=>resolveConflict(false), local:()=>resolveConflict(true),
     backup:async()=>{ const [b] = await cache([session.id+'/backup']); if(b) backup(b.state,b.records); },
@@ -455,10 +653,12 @@ const Cloud = (() => {
     $('start').inert = true;
     try {
       const [s] = await cache([current]);
+      generation = s?.generation ?? null;
       if (s) {
         const records = await hydrate(s);
         apply(s,records);
-        if (s.rotating) note('请继续更换 Key',true);
+        if (!s.key) note('已退出 Key。训练进度只保存在此设备。');
+        else if (s.rotating) note('请继续更换 Key',true);
         else if (s.conflict) note('进度冲突，请选择存档',true);
         else await task(sync);
       }
@@ -473,11 +673,11 @@ const Cloud = (() => {
     ready = true;
     draw();
     if (qr) {
-      if (!session) { $('cloudInput').value=qr; dialog(); }
+      if (!isLinked()) { $('cloudInput').value=qr; dialog(); }
       else if (normalize(qr) !== session.key) { dialog(); note('请先退出当前存档，再扫描另一个 Key。',true); }
     }
   }
-  return { init, changed, isActive, sync, draw, archive:a=>{
+  return { init, changed, isActive, isLinked, sync, draw, archive:a=>{
     session.state.archive = [a,...session.state.archive].slice(0,50);
   }};
 })();

@@ -1077,11 +1077,23 @@
   #cloudKey{display:block;font:600 15px/1.7 monospace;color:#ffe0a4;overflow-wrap:anywhere;user-select:all}
   #cloudCard{display:block;width:min(100%,265px);margin:12px auto}
   #cloudMsg{display:block;font-size:13px;color:#86edc5;line-height:1.6;margin:8px 0}
-  #cloudConflict{padding:12px;border:1px solid #e7bb6550;border-radius:13px;background:#be814013}
-  #cloudCompare{white-space:pre-line}
+  #cloudConflict,#cloudImport,#offlineInfo{padding:12px;border:1px solid #e7bb6550;border-radius:13px;background:#be814013}
+  #cloudImport,#offlineInfo{margin:10px 0;color:var(--gold)}
+  #cloudImport summary{font-size:14px;cursor:pointer;font-weight:600}
+  #cloudCompare,#guestCompare{white-space:pre-line}
+  #cloudDialog #cloudDisconnect{color:var(--gold);border-color:#ac955e;background:#373323}
+  #saveMode{display:inline-block;font-size:11px;font-weight:500;line-height:1.25;white-space:nowrap;color:#a8b9b1}
+  #configure[data-sync=ok] #saveMode{color:#80e4bf}
+  #configure[data-sync=offline] #saveMode,#configure[data-sync=pending] #saveMode{color:var(--gold)}
+  #configure[data-sync=warning] #saveMode{color:#ffad94}
+  @media(max-width:860px), (max-width:960px) and (max-height:510px){
+    .topbar #configure{flex-direction:column;gap:2px;padding:0}
+    .topbar #configure:before{width:19px;height:19px}
+    #saveMode{font-size:10px}
+  }
   #configure{position:relative}
   #configure[data-sync]:not([data-sync=""])::after{content:"";position:absolute;right:2px;top:4px;width:7px;height:7px;background:#73d6b4;border-radius:50%}
-  #configure[data-sync=pending]::after{background:var(--gold)}
+  #configure[data-sync=pending]::after,#configure[data-sync=offline]::after{background:var(--gold)}
   #configure[data-sync=warning]::after{background:#ff9675;box-shadow:0 0 0 3px #ff967524}
   @media(max-width:400px){#cloudDialog{padding:16px}#cloudEntry{font-size:12px;padding-inline:5px}.setup-head{gap:5px}}
 
@@ -1199,7 +1211,7 @@
     </nav>
     <div class="game-tools">
       <button class="plain" data-info="log">更新日志 <span class="ver"></span></button>
-      <button class="plain configure" id="configure">开局设置</button>
+      <button class="plain configure" id="configure">开局设置 <span id="saveMode">本机</span></button>
     </div>
   </header>
 
@@ -1418,25 +1430,43 @@
   <p id="cloudSummary"></p>
   <output id="cloudMsg" aria-live="polite"></output>
   <div id="cloudGuest">
+    <section id="offlineInfo" hidden>
+      <b>离线续练</b>
+      <p id="offlineDetails"></p>
+      <p>连接其他 Key 时，这份进度会单独保留。重连原 Key 前请勿清除本浏览器的网站数据。</p>
+    </section>
+    <div id="cloudCreate">
     <label for="cloudName">训练昵称（选填）</label>
     <input id="cloudName" placeholder="给自己的账户起个名字" maxlength="24" autocomplete="off">
     <button class="accent full" data-cloud="create">创建云存档并迁移本机数据</button>
     <p>创建后请保存专属 Key。持有 Key 的人都能读写存档，遗失后无法找回。</p>
     <hr>
-    <label for="cloudInput">已有存档 · 换设备继续</label>
+    </div>
+    <label for="cloudInput" id="cloudInputLabel">已有存档 · 换设备继续</label>
     <input id="cloudInput" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 GUGOD 开头的 Key">
     <button class="full" data-cloud="login">连接已有存档</button>
-    <p>关闭即可仅在本机训练。连接云档后，退出可返回原本机档。</p>
+    <p id="guestIntro">连接后可查看并合并独立本机档的复盘。关闭此窗口可继续本机训练。</p>
+    <div id="offlineActions" hidden>
+      <button class="full" data-cloud="export">导出离线备份</button>
+      <button class="full subtle" data-cloud="disconnect">切换到独立本机档</button>
+    </div>
   </div>
   <div id="cloudLinked" hidden>
     <span id="cloudStamp"></span>
     <div id="cloudConflict" hidden>
-      <b>另一台设备有新进度</b>
+      <b>选择要继续的账户进度</b>
       <p id="cloudCompare"></p>
-      <p>选择要继续的账户和对局。两边的新增复盘将合并，另一份进度会在本机保留为备份。</p>
+      <p>两边新增的复盘都会保留。选择一份资金和未完成对局继续，另一份会在本机备份。余额不会相加。</p>
       <div class="cloud-pair"><button data-cloud="remote" class="accent">使用云端进度</button><button data-cloud="local">保留本机进度</button></div>
     </div>
-    <button id="cloudBackup" data-cloud="backup" class="full" hidden>下载上次冲突备份</button>
+    <details id="cloudImport" hidden>
+      <summary id="guestCount"></summary>
+      <p id="guestCompare"></p>
+      <p>旧版本的本机记录没有绑定 Key。请确认是自己的训练记录，再选择如何合并。原本机档会保留。</p>
+      <button class="full accent" data-cloud="importRecords">只合并复盘，保留云端进度</button>
+      <button class="full" id="importAccount" data-cloud="importAccount">合并复盘，沿用本机进度</button>
+    </details>
+    <div id="cloudBackup" class="cloud-pair" hidden><button data-cloud="backup">下载上次备份</button><button data-cloud="restore" id="cloudRestore">恢复上次进度</button></div>
     <div class="cloud-pair"><input id="cloudNick" aria-label="训练昵称" maxlength="24"><button id="cloudRename" data-cloud="rename">修改昵称</button></div>
     <div class="cloud-pair"><button data-cloud="sync" id="cloudSync">立即同步</button><button class="accent" data-cloud="toggle" id="cloudToggle">查看存档 Key</button></div>
     <div id="cloudSecret" hidden>
@@ -1447,7 +1477,8 @@
     </div>
     <hr>
     <div class="cloud-pair"><button data-cloud="export">导出备份</button><button id="cloudRotate" data-cloud="rotate">更换 Key</button></div>
-    <button class="full subtle" data-cloud="disconnect">退出云存档，返回本机</button>
+    <button class="full" id="cloudDisconnect" data-cloud="disconnect">退出 Key，继续离线训练</button>
+    <button class="full subtle" id="cloudRemove" data-cloud="remove">公用设备 · 退出并移除副本</button>
   </div>
 </dialog>
 <dialog id="info" aria-labelledby="infoTitle">
@@ -1661,7 +1692,7 @@
 </div>
 
 <script src="vendor/qrcode.js"></script>
-<script src="cloud-save.js?v=2.6.0"></script>
+<script src="cloud-save.js?v=2.8.0"></script>
 <script>
 'use strict';
 /* ============================================================
@@ -2819,12 +2850,12 @@ function archiveAcc(a) {
 function resetAccount(depleted = false) {
   const acc = loadAcc();
   const count = loadRecs().length;
-  const cloud = Cloud.isActive();
+  const cloud = Cloud.isActive(), offline = cloud && !Cloud.isLinked();
   $('resetKeep').checked = true;
-  $('resetCount').textContent = (cloud ? '云存档' : '本机存档') + ' · ' + count + ' 局复盘';
+  $('resetCount').textContent = (offline ? '离线续练' : cloud ? '云存档' : '独立本机档') + ' · ' + count + ' 局复盘';
   $('resetExport').hidden = !count;
   $('resetImpact').textContent = '清空复盘、统计、JSON 记录和账户归档。' +
-    (cloud ? '同步后其他设备也会清空，独立本机档保留。' : '只影响本机存档，已下载的文件不受影响。');
+    (offline ? '重连原 Key 后也会从云端删除这些记录。' : cloud ? '同步后其他设备也会清空，独立本机档保留。' : '只影响本机存档，已下载的文件不受影响。');
   askDialog({
     tag: '模拟账户 · ' + (acc.rounds || 0) + ' 局',
     title: depleted ? '本金已用完' : '重置账户？',
@@ -3778,6 +3809,7 @@ function fxFrame(t) {
 
 /* ---------------- 版本日志与开局设置 ---------------- */
 const RELEASES = [
+  ['2.8.0', '离线续练', '2026-12-17', '退出 Key 后可以继续训练，重连原 Key 自动合并新增复盘。两端都练过时，选择一份资金和未完成对局继续。旧版独立本机档可在「我的存档」中确认合并。'],
   ['2.7.0', '调仓有因', '2026-12-17', '加仓或减仓成交后，可用原来的两个按钮记录调仓目的，也可直接跳过。判断回顾可筛选调仓记录，回放按开盘、收盘展示成交股数和目的。'],
   ['2.6.2', '续期不跳日', '2026-12-17', '阶段末可在开盘或收盘续期。续期后保留当前价格、可卖股数和判断理由，点「下一日开盘」才进入下一个交易日。'],
   ['2.6.1', '分段复盘', '2026-12-17', '修复续期结算图混入后续行情的问题。多阶段对局可切换每 30 日的日线，开盘、收盘同向成交显示次数，分批卖出不重复计算买点。'],
@@ -3815,7 +3847,8 @@ const RELEASES = [
 ];
 const VER = RELEASES[0][0];
 const RULES = [
-  ['跨设备训练', '在开局设置点「云存档」创建并保存 Key。另一台设备输入 Key 或扫描身份卡后连接，等到显示已同步再换设备。持有 Key 即可读写，请勿转发。退出后返回原本机档。'],
+  ['跨设备训练', '在开局设置点「云存档」创建并保存 Key。另一台设备输入 Key 或扫描身份卡后连接，等到显示已同步再换设备。持有 Key 即可读写，请勿转发。公用设备请用「退出并移除副本」。'],
+  ['离线续练', '退出 Key 后，在同一浏览器继续训练。重连原 Key 自动合并新增复盘。两端都推进时，选择一份资金和未完成对局，两边新增复盘都会保留。旧版本机记录可在「我的存档」中确认合并。'],
   ['盲盘训练', '每局先给 60 根历史 K 线。股票名称和日期到结算才揭晓。红涨绿跌，个股与上证同步显示。'],
   ['选择难度', '在符合选股条件和偏好的真实历史区间中，小白更容易抽到首阶段上涨的行情，高手不按涨跌加权，专业档更常遇到下跌。三档都有涨有跌，续期沿原行情继续。'],
   ['选股条件', '固定 30 个交易日开局，可续期。条件须在开局前一日收盘成立。不限条件时随机选股，投资偏好只对合格区间加权。白马蓝筹限定代表股名单，强势龙头按相对强度筛选。'],
@@ -5793,7 +5826,7 @@ function bindEvts() {
     askDialog({
       tag: '复盘记录',
       title: '全删掉？',
-      text: (Cloud.isActive() ? '清空也会同步到云端。' : '') + `${n} 局记录会一起消失，账户权益（¥${money(loadAcc().equity)}）不受影响。`,
+      text: (Cloud.isLinked() ? '清空也会同步到云端。' : Cloud.isActive() ? '重连原 Key 后也会从云端删除这些记录。' : '') + `${n} 局记录会一起消失，账户权益（¥${money(loadAcc().equity)}）不受影响。`,
       ok: '全删掉',
       cancel: '算了，留着',
       onOk: () => { saveRecs([]); Cloud.changed(); renderReview(); },
